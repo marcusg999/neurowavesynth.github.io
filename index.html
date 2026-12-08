@@ -2,20 +2,17 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<title>Neurowave Synth · Binaural Soundscapes</title>
+<title>Neurowave Synth · Binaural &amp; Bilateral (EMDR) Soundscapes</title>
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <meta name="theme-color" content="#0b1020">
-<meta name="description" content="Craft binaural beats and brainwave soundscapes for focus, calm, and sleep — right in your browser.">
+<meta name="description" content="Craft binaural beats and bilateral (audio-EMDR) soundscapes for focus, calm, and processing — right in your browser.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
   :root {
-    --bg-0: #070a16;
     --bg-1: #0b1020;
-    --bg-2: #121a33;
     --surface: rgba(24, 33, 62, 0.55);
-    --surface-strong: rgba(30, 41, 74, 0.75);
     --border: rgba(140, 170, 255, 0.14);
     --border-bright: rgba(140, 170, 255, 0.32);
     --text: #eaf0ff;
@@ -30,7 +27,6 @@
   }
 
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-
   html, body { height: 100%; }
 
   body {
@@ -49,357 +45,223 @@
     align-items: flex-start;
   }
 
-  .app {
-    width: 100%;
-    max-width: 460px;
-    display: flex;
-    flex-direction: column;
-    gap: 18px;
-  }
+  .app { width: 100%; max-width: 460px; display: flex; flex-direction: column; gap: 18px; }
+
+  /* mode visibility */
+  .app.mode-binaural .only-bilateral { display: none !important; }
+  .app.mode-bilateral .only-binaural { display: none !important; }
 
   /* ---------- Header ---------- */
-  .brand {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    padding: 4px 2px;
-  }
+  .brand { display: flex; align-items: center; gap: 12px; padding: 4px 2px; }
   .brand .mark {
-    width: 42px; height: 42px;
-    border-radius: 13px;
-    display: grid; place-items: center;
+    width: 42px; height: 42px; border-radius: 13px; display: grid; place-items: center;
     background: linear-gradient(140deg, var(--accent), var(--accent-2));
-    box-shadow: 0 8px 24px rgba(110, 231, 255, 0.28);
-    flex: none;
+    box-shadow: 0 8px 24px rgba(110, 231, 255, 0.28); flex: none;
   }
   .brand .mark svg { width: 24px; height: 24px; display: block; }
-  .brand h1 {
-    font-family: 'Space Grotesk', sans-serif;
-    font-size: 1.28rem;
-    font-weight: 700;
-    letter-spacing: 0.2px;
-    margin: 0;
-    line-height: 1.1;
+  .brand h1 { font-family: 'Space Grotesk', sans-serif; font-size: 1.28rem; font-weight: 700; letter-spacing: 0.2px; margin: 0; line-height: 1.1; }
+  .brand p { margin: 2px 0 0; font-size: 0.78rem; color: var(--text-dim); }
+
+  /* ---------- Mode switch ---------- */
+  .modeswitch {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 6px;
+    background: rgba(10, 15, 32, 0.5); border: 1px solid var(--border);
+    border-radius: 14px; padding: 6px;
   }
-  .brand p {
-    margin: 2px 0 0;
-    font-size: 0.78rem;
-    color: var(--text-dim);
+  .modeswitch button {
+    font-family: 'Space Grotesk', sans-serif; font-weight: 600; font-size: 0.9rem;
+    color: var(--text-dim); background: transparent; border: none; border-radius: 10px;
+    padding: 12px 6px; cursor: pointer; transition: all 0.2s ease;
+    display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  }
+  .modeswitch button svg { width: 17px; height: 17px; }
+  .modeswitch button.active {
+    color: #06121f; background: linear-gradient(135deg, var(--accent), var(--accent-2));
+    box-shadow: 0 6px 18px rgba(110, 231, 255, 0.25);
   }
 
   /* ---------- Cards ---------- */
   .card {
-    background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: var(--radius);
-    padding: 18px;
-    backdrop-filter: blur(14px);
-    -webkit-backdrop-filter: blur(14px);
+    background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
+    padding: 18px; backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
   }
 
   /* ---------- Player / visualization ---------- */
   .player { padding: 16px 16px 18px; position: relative; overflow: hidden; }
   .viz-wrap {
-    position: relative;
-    height: 148px;
-    border-radius: var(--radius-sm);
-    overflow: hidden;
-    background:
-      linear-gradient(180deg, rgba(10, 15, 32, 0.2), rgba(10, 15, 32, 0.55));
+    position: relative; height: 148px; border-radius: var(--radius-sm); overflow: hidden;
+    background: linear-gradient(180deg, rgba(10, 15, 32, 0.2), rgba(10, 15, 32, 0.55));
     border: 1px solid var(--border);
   }
   #waveform { width: 100%; height: 100%; display: block; }
   .viz-idle {
-    position: absolute; inset: 0;
-    display: grid; place-items: center;
-    text-align: center;
-    color: var(--text-faint);
-    font-size: 0.82rem;
-    letter-spacing: 0.3px;
-    transition: opacity 0.4s ease;
-    pointer-events: none;
+    position: absolute; inset: 0; display: grid; place-items: center; text-align: center;
+    color: var(--text-faint); font-size: 0.82rem; letter-spacing: 0.3px;
+    transition: opacity 0.4s ease; pointer-events: none; padding: 0 20px;
   }
   .player.playing .viz-idle { opacity: 0; }
 
-  .status-row {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    margin-top: 14px;
-    gap: 12px;
+  /* EMDR orb stage */
+  .orb-stage { position: absolute; inset: 0; }
+  .orb-track {
+    position: absolute; left: 7%; right: 7%; top: 50%; height: 2px;
+    background: linear-gradient(90deg, transparent, rgba(140,170,255,0.18) 20%, rgba(140,170,255,0.18) 80%, transparent);
+    transform: translateY(-50%);
   }
+  .orb-lr {
+    position: absolute; top: 12px; font-family: 'Space Grotesk', sans-serif; font-weight: 600;
+    font-size: 0.72rem; color: var(--text-faint); letter-spacing: 1px;
+  }
+  .orb-lr.l { left: 14px; } .orb-lr.r { right: 14px; }
+  .orb {
+    position: absolute; top: 50%; left: 10%;
+    width: 46px; height: 46px; margin: -23px 0 0 -23px; border-radius: 50%;
+    background: radial-gradient(circle at 35% 30%, #d9f6ff, var(--accent) 45%, var(--accent-2) 100%);
+    box-shadow: 0 0 26px 6px rgba(110, 231, 255, 0.55), 0 0 60px 12px rgba(167,139,250,0.25);
+    will-change: left, transform;
+  }
+  .orb.pulse { transform: scale(1.14); }
+
+  .status-row { display: flex; align-items: center; justify-content: space-between; margin-top: 14px; gap: 12px; }
   .timer {
-    font-family: 'Space Grotesk', sans-serif;
-    font-variant-numeric: tabular-nums;
-    font-size: 1.9rem;
-    font-weight: 600;
-    letter-spacing: 1px;
-    line-height: 1;
+    font-family: 'Space Grotesk', sans-serif; font-variant-numeric: tabular-nums;
+    font-size: 1.9rem; font-weight: 600; letter-spacing: 1px; line-height: 1;
   }
   .timer small {
-    display: block;
-    font-family: 'Inter', sans-serif;
-    font-size: 0.66rem;
-    font-weight: 500;
-    letter-spacing: 1.4px;
-    text-transform: uppercase;
-    color: var(--text-faint);
-    margin-top: 5px;
+    display: block; font-family: 'Inter', sans-serif; font-size: 0.66rem; font-weight: 500;
+    letter-spacing: 1.4px; text-transform: uppercase; color: var(--text-faint); margin-top: 5px;
   }
   .now-tag {
-    display: inline-flex;
-    align-items: center;
-    gap: 7px;
-    font-size: 0.74rem;
-    font-weight: 600;
-    color: var(--accent);
-    padding: 6px 11px;
-    border-radius: 999px;
-    background: rgba(110, 231, 255, 0.1);
-    border: 1px solid rgba(110, 231, 255, 0.25);
-    white-space: nowrap;
+    display: inline-flex; align-items: center; gap: 7px; font-size: 0.74rem; font-weight: 600;
+    color: var(--accent); padding: 6px 11px; border-radius: 999px;
+    background: rgba(110, 231, 255, 0.1); border: 1px solid rgba(110, 231, 255, 0.25); white-space: nowrap;
   }
-  .now-tag .dot {
-    width: 7px; height: 7px; border-radius: 50%;
-    background: var(--accent);
-    box-shadow: 0 0 10px var(--accent);
-  }
+  .now-tag .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 10px var(--accent); }
   .player.playing .now-tag .dot { animation: pulse 1.6s ease-in-out infinite; }
   @keyframes pulse { 0%,100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.4; transform: scale(0.7); } }
 
-  .progress {
-    height: 5px;
-    border-radius: 999px;
-    background: rgba(140, 170, 255, 0.12);
-    overflow: hidden;
-    margin-top: 14px;
-  }
-  .progress span {
-    display: block; height: 100%;
-    width: 0%;
-    border-radius: 999px;
-    background: linear-gradient(90deg, var(--accent), var(--accent-2));
-    transition: width 0.25s linear;
-  }
+  .progress { height: 5px; border-radius: 999px; background: rgba(140, 170, 255, 0.12); overflow: hidden; margin-top: 14px; }
+  .progress span { display: block; height: 100%; width: 0%; border-radius: 999px; background: linear-gradient(90deg, var(--accent), var(--accent-2)); transition: width 0.25s linear; }
 
-  /* ---------- Primary controls ---------- */
   .transport { display: flex; gap: 12px; margin-top: 16px; }
   .btn {
-    font-family: 'Space Grotesk', sans-serif;
-    font-weight: 600;
-    font-size: 1rem;
-    border: none;
-    border-radius: 14px;
-    padding: 15px 20px;
-    cursor: pointer;
-    transition: transform 0.12s ease, box-shadow 0.25s ease, background 0.25s ease, opacity 0.2s;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 9px;
-    letter-spacing: 0.3px;
+    font-family: 'Space Grotesk', sans-serif; font-weight: 600; font-size: 1rem; border: none;
+    border-radius: 14px; padding: 15px 20px; cursor: pointer;
+    transition: transform 0.12s ease, box-shadow 0.25s ease, background 0.25s ease;
+    display: inline-flex; align-items: center; justify-content: center; gap: 9px; letter-spacing: 0.3px;
   }
   .btn:active { transform: scale(0.97); }
   .btn svg { width: 18px; height: 18px; }
-  .btn-primary {
-    flex: 1;
-    color: #06121f;
-    background: linear-gradient(135deg, var(--accent), #8ad4ff);
-    box-shadow: 0 10px 28px rgba(110, 231, 255, 0.3);
-  }
-  .btn-primary.is-stop {
-    color: #fff;
-    background: linear-gradient(135deg, #fb7185, #f472b6);
-    box-shadow: 0 10px 28px rgba(251, 113, 133, 0.3);
-  }
+  .btn-primary { flex: 1; color: #06121f; background: linear-gradient(135deg, var(--accent), #8ad4ff); box-shadow: 0 10px 28px rgba(110, 231, 255, 0.3); }
+  .btn-primary.is-stop { color: #fff; background: linear-gradient(135deg, #fb7185, #f472b6); box-shadow: 0 10px 28px rgba(251, 113, 133, 0.3); }
 
-  /* ---------- Sliders ---------- */
+  /* ---------- Controls ---------- */
   .section-title {
-    font-family: 'Space Grotesk', sans-serif;
-    font-size: 0.72rem;
-    font-weight: 600;
-    letter-spacing: 1.6px;
-    text-transform: uppercase;
-    color: var(--text-faint);
-    margin: 0 0 2px 2px;
+    font-family: 'Space Grotesk', sans-serif; font-size: 0.72rem; font-weight: 600;
+    letter-spacing: 1.6px; text-transform: uppercase; color: var(--text-faint); margin: 0 0 2px 2px;
   }
   .controls { display: flex; flex-direction: column; gap: 20px; }
-  .field label {
-    display: flex;
-    align-items: baseline;
-    justify-content: space-between;
-    gap: 10px;
-    margin-bottom: 11px;
-  }
-  .field .name {
-    font-size: 0.9rem;
-    font-weight: 600;
-    color: var(--text);
-  }
+  .field label { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin-bottom: 11px; }
+  .field .name { font-size: 0.9rem; font-weight: 600; color: var(--text); }
+  .field .hint { font-size: 0.74rem; color: var(--text-faint); font-weight: 500; margin: -5px 0 11px 2px; }
   .field .val {
-    font-family: 'Space Grotesk', sans-serif;
-    font-variant-numeric: tabular-nums;
-    font-size: 0.86rem;
-    font-weight: 600;
-    color: var(--accent);
-    background: rgba(110, 231, 255, 0.08);
-    padding: 3px 9px;
-    border-radius: 8px;
+    font-family: 'Space Grotesk', sans-serif; font-variant-numeric: tabular-nums; font-size: 0.86rem;
+    font-weight: 600; color: var(--accent); background: rgba(110, 231, 255, 0.08); padding: 3px 9px; border-radius: 8px;
   }
 
-  input[type="range"] {
-    width: 100%;
-    -webkit-appearance: none;
-    appearance: none;
-    height: 6px;
-    border-radius: 999px;
-    background: rgba(140, 170, 255, 0.16);
-    outline: none;
-    margin: 0;
-  }
+  input[type="range"] { width: 100%; -webkit-appearance: none; appearance: none; height: 6px; border-radius: 999px; background: rgba(140, 170, 255, 0.16); outline: none; margin: 0; }
   input[type="range"]::-webkit-slider-thumb {
-    -webkit-appearance: none; appearance: none;
-    width: 22px; height: 22px;
-    border-radius: 50%;
-    background: #fff;
-    border: 4px solid var(--accent);
-    box-shadow: 0 3px 10px rgba(0,0,0,0.4), 0 0 0 6px rgba(110, 231, 255, 0.08);
-    cursor: pointer;
-    transition: box-shadow 0.2s, transform 0.12s;
+    -webkit-appearance: none; appearance: none; width: 22px; height: 22px; border-radius: 50%;
+    background: #fff; border: 4px solid var(--accent);
+    box-shadow: 0 3px 10px rgba(0,0,0,0.4), 0 0 0 6px rgba(110, 231, 255, 0.08); cursor: pointer; transition: box-shadow 0.2s, transform 0.12s;
   }
   input[type="range"]::-webkit-slider-thumb:active { transform: scale(1.12); }
-  input[type="range"]::-moz-range-thumb {
-    width: 22px; height: 22px; border-radius: 50%;
-    background: #fff; border: 4px solid var(--accent);
-    box-shadow: 0 3px 10px rgba(0,0,0,0.4);
-    cursor: pointer;
-  }
+  input[type="range"]::-moz-range-thumb { width: 22px; height: 22px; border-radius: 50%; background: #fff; border: 4px solid var(--accent); box-shadow: 0 3px 10px rgba(0,0,0,0.4); cursor: pointer; }
   input[type="range"]:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 4px var(--glow); }
 
-  /* Segmented waveform selector */
-  .segmented {
-    display: grid;
-    grid-template-columns: repeat(4, 1fr);
-    gap: 6px;
-    background: rgba(10, 15, 32, 0.4);
-    border: 1px solid var(--border);
-    border-radius: 12px;
-    padding: 5px;
-  }
-  .segmented button {
-    font-family: 'Inter', sans-serif;
-    font-size: 0.8rem;
-    font-weight: 600;
-    color: var(--text-dim);
-    background: transparent;
-    border: none;
-    border-radius: 8px;
-    padding: 10px 4px;
-    cursor: pointer;
-    transition: all 0.18s ease;
-  }
-  .segmented button.active {
-    color: #06121f;
-    background: linear-gradient(135deg, var(--accent), var(--accent-2));
-    box-shadow: 0 4px 14px rgba(110, 231, 255, 0.25);
-  }
+  .segmented { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; background: rgba(10, 15, 32, 0.4); border: 1px solid var(--border); border-radius: 12px; padding: 5px; }
+  .segmented button { font-family: 'Inter', sans-serif; font-size: 0.8rem; font-weight: 600; color: var(--text-dim); background: transparent; border: none; border-radius: 8px; padding: 10px 4px; cursor: pointer; transition: all 0.18s ease; }
+  .segmented button.active { color: #06121f; background: linear-gradient(135deg, var(--accent), var(--accent-2)); box-shadow: 0 4px 14px rgba(110, 231, 255, 0.25); }
 
-  /* ---------- Presets ---------- */
+  /* chips (pace + brainwave presets share base) */
+  .chips { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+  .chip {
+    font-family: 'Inter', sans-serif; text-align: center; padding: 11px 4px; border-radius: 12px;
+    background: rgba(10, 15, 32, 0.35); border: 1px solid var(--border); color: var(--text); cursor: pointer; transition: all 0.18s ease;
+  }
+  .chip:hover { border-color: var(--border-bright); }
+  .chip .t { font-size: 0.86rem; font-weight: 600; }
+  .chip .s { font-size: 0.68rem; color: var(--text-faint); margin-top: 2px; }
+  .chip.active { border-color: transparent; background: linear-gradient(135deg, rgba(110, 231, 255, 0.18), rgba(167, 139, 250, 0.18)); box-shadow: inset 0 0 0 1px var(--border-bright); }
+
+  /* ---------- Presets (brainwave, binaural) ---------- */
   .presets { display: flex; flex-direction: column; gap: 9px; }
-  .preset {
-    display: flex;
-    align-items: center;
-    gap: 14px;
-    text-align: left;
-    width: 100%;
-    padding: 13px 15px;
-    border-radius: 14px;
-    background: rgba(10, 15, 32, 0.35);
-    border: 1px solid var(--border);
-    color: var(--text);
-    cursor: pointer;
-    transition: all 0.18s ease;
-    font-family: 'Inter', sans-serif;
-  }
+  .preset { display: flex; align-items: center; gap: 14px; text-align: left; width: 100%; padding: 13px 15px; border-radius: 14px; background: rgba(10, 15, 32, 0.35); border: 1px solid var(--border); color: var(--text); cursor: pointer; transition: all 0.18s ease; font-family: 'Inter', sans-serif; }
   .preset:hover { border-color: var(--border-bright); background: rgba(20, 28, 54, 0.5); }
-  .preset.active {
-    border-color: transparent;
-    background: linear-gradient(135deg, rgba(110, 231, 255, 0.16), rgba(167, 139, 250, 0.16));
-    box-shadow: inset 0 0 0 1px var(--border-bright), 0 8px 22px rgba(0,0,0,0.25);
-  }
-  .preset .swatch {
-    width: 40px; height: 40px; border-radius: 11px;
-    flex: none;
-    display: grid; place-items: center;
-    font-family: 'Space Grotesk', sans-serif;
-    font-weight: 700;
-    font-size: 0.95rem;
-    color: #06121f;
-  }
+  .preset.active { border-color: transparent; background: linear-gradient(135deg, rgba(110, 231, 255, 0.16), rgba(167, 139, 250, 0.16)); box-shadow: inset 0 0 0 1px var(--border-bright), 0 8px 22px rgba(0,0,0,0.25); }
+  .preset .swatch { width: 40px; height: 40px; border-radius: 11px; flex: none; display: grid; place-items: center; font-family: 'Space Grotesk', sans-serif; font-weight: 700; font-size: 0.95rem; color: #06121f; }
   .preset .meta { flex: 1; min-width: 0; }
-  .preset .meta .t {
-    font-size: 0.92rem; font-weight: 600;
-    display: flex; align-items: center; gap: 8px;
-  }
-  .preset .meta .t .hz {
-    font-size: 0.72rem; font-weight: 500; color: var(--text-faint); white-space: nowrap;
-  }
-  .preset .meta .d {
-    font-size: 0.78rem; color: var(--text-dim); margin-top: 2px;
-  }
+  .preset .meta .t { font-size: 0.92rem; font-weight: 600; display: flex; align-items: center; gap: 8px; }
+  .preset .meta .t .hz { font-size: 0.72rem; font-weight: 500; color: var(--text-faint); white-space: nowrap; }
+  .preset .meta .d { font-size: 0.78rem; color: var(--text-dim); margin-top: 2px; }
   .preset .check { width: 20px; height: 20px; opacity: 0; color: var(--accent); flex: none; transition: opacity 0.18s; }
   .preset.active .check { opacity: 1; }
 
-  /* ---------- Footer note ---------- */
-  .note {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    justify-content: center;
-    text-align: center;
-    color: var(--text-faint);
-    font-size: 0.78rem;
-    padding: 2px 8px;
-    line-height: 1.5;
-  }
+  /* ---------- Notes ---------- */
+  .note { display: flex; align-items: center; gap: 10px; justify-content: center; text-align: center; color: var(--text-faint); font-size: 0.78rem; padding: 2px 8px; line-height: 1.5; }
   .note svg { width: 16px; height: 16px; flex: none; }
+  .safety {
+    display: flex; gap: 11px; align-items: flex-start; font-size: 0.78rem; line-height: 1.5;
+    color: var(--text-dim); background: rgba(251, 191, 36, 0.06); border: 1px solid rgba(251, 191, 36, 0.22);
+    border-radius: 14px; padding: 13px 15px;
+  }
+  .safety svg { width: 18px; height: 18px; flex: none; color: #fbbf24; margin-top: 1px; }
+  .safety b { color: var(--text); font-weight: 600; }
 
-  @media (max-width: 380px) {
-    .timer { font-size: 1.6rem; }
-    .segmented button { font-size: 0.72rem; }
-  }
-  @media (prefers-reduced-motion: reduce) {
-    * { animation: none !important; transition: none !important; }
-  }
+  @media (max-width: 380px) { .timer { font-size: 1.6rem; } .segmented button { font-size: 0.72rem; } }
+  @media (prefers-reduced-motion: reduce) { *:not(.orb) { animation: none !important; } }
 </style>
 </head>
 <body>
-  <main class="app">
+  <main class="app mode-binaural" id="app">
 
     <header class="brand">
       <div class="mark" aria-hidden="true">
-        <svg viewBox="0 0 24 24" fill="none" stroke="#06121f" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M2 12h3l2-7 4 16 3-11 2 5h6"/>
-        </svg>
+        <svg viewBox="0 0 24 24" fill="none" stroke="#06121f" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12h3l2-7 4 16 3-11 2 5h6"/></svg>
       </div>
       <div>
         <h1>Neurowave Synth</h1>
-        <p>Binaural soundscapes for focus, calm &amp; sleep</p>
+        <p>Binaural &amp; bilateral soundscapes for focus, calm &amp; processing</p>
       </div>
     </header>
+
+    <!-- Mode switch -->
+    <div class="modeswitch" id="modeswitch" role="tablist" aria-label="Sound mode">
+      <button data-mode="binaural" class="active" role="tab" aria-selected="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h3l2-6 4 12 3-9 2 3h4"/></svg>
+        Binaural Beats
+      </button>
+      <button data-mode="bilateral" role="tab" aria-selected="false">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 12H3m0 0 3-3m-3 3 3 3m5-3h5m0 0-3-3m3 3-3 3"/></svg>
+        Bilateral (EMDR)
+      </button>
+    </div>
 
     <!-- Player -->
     <section class="card player" id="player" aria-label="Player">
       <div class="viz-wrap">
-        <canvas id="waveform"></canvas>
+        <canvas id="waveform" class="only-binaural"></canvas>
+        <div class="orb-stage only-bilateral" aria-hidden="true">
+          <div class="orb-track"></div>
+          <span class="orb-lr l">L</span><span class="orb-lr r">R</span>
+          <div class="orb" id="orb"></div>
+        </div>
         <div class="viz-idle" id="vizIdle">Press play to begin your session</div>
       </div>
 
       <div class="status-row">
-        <div class="timer" id="timer" aria-live="polite">15:00
-          <small id="timerLabel">Session length</small>
-        </div>
-        <div class="now-tag"><span class="dot"></span><span id="nowTag">Alpha · 10&nbsp;Hz</span></div>
+        <div class="timer" id="timer" aria-live="polite">15:00<small id="timerLabel">Session length</small></div>
+        <div class="now-tag"><span class="dot"></span><span id="nowTag">Alpha · 10.0&nbsp;Hz</span></div>
       </div>
 
       <div class="progress" aria-hidden="true"><span id="progressBar"></span></div>
@@ -412,45 +274,47 @@
       </div>
     </section>
 
-    <!-- Brainwave presets -->
-    <section class="card presets-card" aria-label="Brainwave presets">
+    <!-- Brainwave presets (binaural only) -->
+    <section class="card only-binaural" aria-label="Brainwave presets">
       <p class="section-title" style="margin-bottom:12px">Brainwave presets</p>
       <div class="presets" id="presets" role="group"></div>
+    </section>
+
+    <!-- Pace presets (bilateral only) -->
+    <section class="card only-bilateral" aria-label="EMDR pace presets">
+      <p class="section-title" style="margin-bottom:12px">Pace presets</p>
+      <div class="chips" id="paceChips" role="group"></div>
     </section>
 
     <!-- Sound design -->
     <section class="card controls" aria-label="Sound controls">
       <p class="section-title" style="margin:-2px 0 -4px 2px">Sound design</p>
 
-      <div class="field">
-        <label for="binauralBeat">
-          <span class="name">Beat frequency</span>
-          <span class="val" id="binauralBeatValue">10.0 Hz</span>
-        </label>
+      <!-- Binaural: beat frequency -->
+      <div class="field only-binaural">
+        <label for="binauralBeat"><span class="name">Beat frequency</span><span class="val" id="binauralBeatValue">10.0 Hz</span></label>
         <input type="range" id="binauralBeat" min="0.5" max="40" value="10" step="0.5">
       </div>
 
+      <!-- Bilateral: pace -->
+      <div class="field only-bilateral">
+        <label for="paceBpm"><span class="name">Pace</span><span class="val" id="paceValue">60 BPM</span></label>
+        <div class="hint">How fast the tone alternates between ears · one side per beat</div>
+        <input type="range" id="paceBpm" min="20" max="180" value="60" step="2">
+      </div>
+
       <div class="field">
-        <label for="baseFrequency">
-          <span class="name">Carrier tone</span>
-          <span class="val" id="baseFrequencyValue">200 Hz</span>
-        </label>
+        <label for="baseFrequency"><span class="name">Carrier tone</span><span class="val" id="baseFrequencyValue">200 Hz</span></label>
         <input type="range" id="baseFrequency" min="60" max="500" value="200" step="1">
       </div>
 
       <div class="field">
-        <label for="volume">
-          <span class="name">Volume</span>
-          <span class="val" id="volumeValue">55%</span>
-        </label>
+        <label for="volume"><span class="name">Volume</span><span class="val" id="volumeValue">55%</span></label>
         <input type="range" id="volume" min="0" max="100" value="55" step="1">
       </div>
 
       <div class="field">
-        <label for="duration">
-          <span class="name">Session length</span>
-          <span class="val" id="durationValue">15 min</span>
-        </label>
+        <label for="duration"><span class="name">Session length</span><span class="val" id="durationValue">15 min</span></label>
         <input type="range" id="duration" min="1" max="60" value="15" step="1">
       </div>
 
@@ -465,277 +329,341 @@
       </div>
     </section>
 
-    <p class="note">
+    <!-- Notes -->
+    <p class="note only-binaural">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 14v-2a9 9 0 0 1 18 0v2"/><rect x="2" y="14" width="5" height="7" rx="1.5"/><rect x="17" y="14" width="5" height="7" rx="1.5"/></svg>
       Use headphones for the full binaural effect. Keep your device off silent.
     </p>
+
+    <div class="safety only-bilateral">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 9v4m0 4h.01M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/></svg>
+      <span><b>Headphones required.</b> Audio bilateral stimulation is a self-guided relaxation aid — not a substitute for professional EMDR therapy. Pause if you feel overwhelmed, and seek a trained clinician for trauma processing. Optionally let your eyes follow the moving orb.</span>
+    </div>
   </main>
 
   <script>
     'use strict';
 
-    // ---- State & elements ----
-    let audioCtx = null, oscL = null, oscR = null, gainNode = null, analyser = null, panL = null, panR = null;
+    // ---- Shared audio state ----
+    let audioCtx = null, analyser = null, outGain = null;
     let rafId = null, sessionTimer = null, tickTimer = null;
     let endTime = 0, totalMs = 0;
     let playing = false;
     let waveType = 'sine';
+    let mode = 'binaural';
 
+    // binaural nodes
+    let oscL = null, oscR = null;
+    // bilateral nodes + scheduler
+    let blsOsc = null, blsEnv = null, blsPanner = null;
+    let blsTimer = null, blsT0 = 0, blsK = 0;
+
+    const $ = id => document.getElementById(id);
     const els = {
-      player: document.getElementById('player'),
-      canvas: document.getElementById('waveform'),
-      vizIdle: document.getElementById('vizIdle'),
-      timer: document.getElementById('timer'),
-      timerLabel: document.getElementById('timerLabel'),
-      nowTag: document.getElementById('nowTag'),
-      progressBar: document.getElementById('progressBar'),
-      playBtn: document.getElementById('playBtn'),
-      playIcon: document.getElementById('playIcon'),
-      playLabel: document.getElementById('playLabel'),
-      base: document.getElementById('baseFrequency'),
-      beat: document.getElementById('binauralBeat'),
-      dur: document.getElementById('duration'),
-      vol: document.getElementById('volume'),
-      baseVal: document.getElementById('baseFrequencyValue'),
-      beatVal: document.getElementById('binauralBeatValue'),
-      durVal: document.getElementById('durationValue'),
-      volVal: document.getElementById('volumeValue'),
-      presets: document.getElementById('presets'),
-      waveSelect: document.getElementById('waveform-select'),
+      app: $('app'), player: $('player'), canvas: $('waveform'), orb: $('orb'), vizIdle: $('vizIdle'),
+      timer: $('timer'), timerLabel: $('timerLabel'), nowTag: $('nowTag'), progressBar: $('progressBar'),
+      playBtn: $('playBtn'), playIcon: $('playIcon'), playLabel: $('playLabel'),
+      base: $('baseFrequency'), beat: $('binauralBeat'), pace: $('paceBpm'), dur: $('duration'), vol: $('volume'),
+      baseVal: $('baseFrequencyValue'), beatVal: $('binauralBeatValue'), paceVal: $('paceValue'),
+      durVal: $('durationValue'), volVal: $('volumeValue'),
+      presets: $('presets'), paceChips: $('paceChips'), waveSelect: $('waveform-select'), modeswitch: $('modeswitch'),
     };
     const ctx2d = els.canvas.getContext('2d');
 
-    // ---- Presets ----
+    const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+    function pad(n) { return String(n).padStart(2, '0'); }
+    function fmtTime(ms) { const s = Math.max(0, Math.round(ms / 1000)); return pad(Math.floor(s / 60)) + ':' + pad(s % 60); }
+    function volToGain(v) { return (v / 100) * 0.4; } // comfortable ceiling
+
+    // ---- Brainwave presets (binaural) ----
     const PRESETS = [
-      { key: 'delta', name: 'Delta', hz: 2.5,  band: '0.5–4 Hz',  desc: 'Deep sleep & recovery',   c: '#818cf8' },
-      { key: 'theta', name: 'Theta', hz: 6,    band: '4–8 Hz',    desc: 'Meditation & creativity', c: '#a78bfa' },
-      { key: 'alpha', name: 'Alpha', hz: 10,   band: '8–13 Hz',   desc: 'Relaxed focus & flow',    c: '#6ee7ff' },
-      { key: 'beta',  name: 'Beta',  hz: 18,   band: '13–30 Hz',  desc: 'Alert concentration',     c: '#34d399' },
-      { key: 'gamma', name: 'Gamma', hz: 40,   band: '30+ Hz',    desc: 'Insight & peak focus',    c: '#fbbf24' },
+      { key: 'delta', name: 'Delta', hz: 2.5, band: '0.5–4 Hz', desc: 'Deep sleep & recovery',   c: '#818cf8' },
+      { key: 'theta', name: 'Theta', hz: 6,   band: '4–8 Hz',   desc: 'Meditation & creativity', c: '#a78bfa' },
+      { key: 'alpha', name: 'Alpha', hz: 10,  band: '8–13 Hz',  desc: 'Relaxed focus & flow',    c: '#6ee7ff' },
+      { key: 'beta',  name: 'Beta',  hz: 18,  band: '13–30 Hz', desc: 'Alert concentration',     c: '#34d399' },
+      { key: 'gamma', name: 'Gamma', hz: 40,  band: '30+ Hz',   desc: 'Insight & peak focus',     c: '#fbbf24' },
     ];
     let activePreset = 'alpha';
-
+    function shade(hex) { const n = parseInt(hex.slice(1), 16); return `rgb(${Math.max(0,(n>>16&255)-55)},${Math.max(0,(n>>8&255)-55)},${Math.max(0,(n&255)-55)})`; }
     function renderPresets() {
       els.presets.innerHTML = PRESETS.map(p => `
-        <button class="preset ${p.key === activePreset ? 'active' : ''}" data-key="${p.key}" data-hz="${p.hz}" aria-pressed="${p.key === activePreset}">
+        <button class="preset ${p.key===activePreset?'active':''}" data-key="${p.key}" data-hz="${p.hz}" aria-pressed="${p.key===activePreset}">
           <span class="swatch" style="background:linear-gradient(135deg, ${p.c}, ${shade(p.c)})">${p.name[0]}</span>
-          <span class="meta">
-            <span class="t">${p.name} <span class="hz">${p.band}</span></span>
-            <span class="d">${p.desc}</span>
-          </span>
+          <span class="meta"><span class="t">${p.name} <span class="hz">${p.band}</span></span><span class="d">${p.desc}</span></span>
           <svg class="check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>
         </button>`).join('');
     }
-    function shade(hex) {
-      const n = parseInt(hex.slice(1), 16);
-      const r = Math.max(0, (n >> 16 & 255) - 55), g = Math.max(0, (n >> 8 & 255) - 55), b = Math.max(0, (n & 255) - 55);
-      return `rgb(${r},${g},${b})`;
+
+    // ---- Pace presets (bilateral) ----
+    const PACES = [
+      { bpm: 40,  t: 'Slow',     s: 'grounding' },
+      { bpm: 60,  t: 'Calm',     s: 'standard' },
+      { bpm: 90,  t: 'Brisk',    s: 'active' },
+      { bpm: 130, t: 'Fast',     s: 'intense' },
+    ];
+    function renderPaceChips() {
+      const cur = parseInt(els.pace.value, 10);
+      els.paceChips.innerHTML = PACES.map(p => `
+        <button class="chip ${p.bpm===cur?'active':''}" data-bpm="${p.bpm}">
+          <div class="t">${p.t}</div><div class="s">${p.bpm} BPM</div>
+        </button>`).join('');
     }
 
-    els.presets.addEventListener('click', e => {
-      const btn = e.target.closest('.preset');
-      if (!btn) return;
-      activePreset = btn.dataset.key;
-      els.beat.value = btn.dataset.hz;
-      updateBeat();
-      renderPresets();
-    });
-
-    // ---- Value formatting / labels ----
-    function fmtBeat(v) { return parseFloat(v).toFixed(1) + ' Hz'; }
+    // ---- Labels / live updates ----
+    function bandName(v) { return v<=4?'Delta':v<8?'Theta':v<13?'Alpha':v<30?'Beta':'Gamma'; }
     function syncPresetFromBeat() {
       const v = parseFloat(els.beat.value);
-      // nearest band membership
-      const match = v <= 4 ? 'delta' : v < 8 ? 'theta' : v < 13 ? 'alpha' : v < 30 ? 'beta' : 'gamma';
-      if (match !== activePreset) { activePreset = match; renderPresets(); }
+      const m = v<=4?'delta':v<8?'theta':v<13?'alpha':v<30?'beta':'gamma';
+      if (m !== activePreset) { activePreset = m; renderPresets(); }
     }
-    function bandName(v) {
-      return v <= 4 ? 'Delta' : v < 8 ? 'Theta' : v < 13 ? 'Alpha' : v < 30 ? 'Beta' : 'Gamma';
+    function refreshNowTag() {
+      if (mode === 'binaural') {
+        const v = parseFloat(els.beat.value);
+        els.nowTag.innerHTML = `${bandName(v)} · ${v.toFixed(1)}&nbsp;Hz`;
+      } else {
+        els.nowTag.innerHTML = `EMDR · ${parseInt(els.pace.value,10)}&nbsp;BPM`;
+      }
     }
 
     function updateBeat() {
       const v = parseFloat(els.beat.value);
-      els.beatVal.textContent = fmtBeat(v);
-      els.nowTag.innerHTML = `${bandName(v)} · ${v.toFixed(1)}&nbsp;Hz`;
-      if (playing && oscR && audioCtx) {
-        oscR.frequency.setTargetAtTime(parseFloat(els.base.value) + v, audioCtx.currentTime, 0.05);
-      }
-      syncPresetFromBeat();
+      els.beatVal.textContent = v.toFixed(1) + ' Hz';
+      if (playing && mode === 'binaural' && oscR && audioCtx) oscR.frequency.setTargetAtTime(parseFloat(els.base.value) + v, audioCtx.currentTime, 0.05);
+      syncPresetFromBeat(); refreshNowTag();
+    }
+    function updatePace() {
+      els.paceVal.textContent = parseInt(els.pace.value,10) + ' BPM';
+      renderPaceChips(); refreshNowTag();
+      if (playing && mode === 'bilateral') restartBlsSchedule();
     }
     function updateBase() {
       const v = parseFloat(els.base.value);
       els.baseVal.textContent = Math.round(v) + ' Hz';
-      if (playing && oscL && oscR && audioCtx) {
+      if (!playing || !audioCtx) return;
+      if (mode === 'binaural' && oscL && oscR) {
         oscL.frequency.setTargetAtTime(v, audioCtx.currentTime, 0.05);
         oscR.frequency.setTargetAtTime(v + parseFloat(els.beat.value), audioCtx.currentTime, 0.05);
+      } else if (mode === 'bilateral' && blsOsc) {
+        blsOsc.frequency.setTargetAtTime(v, audioCtx.currentTime, 0.05);
       }
     }
     function updateVol() {
       const v = parseInt(els.vol.value, 10);
       els.volVal.textContent = v + '%';
-      if (playing && gainNode && audioCtx) {
-        gainNode.gain.setTargetAtTime(volToGain(v), audioCtx.currentTime, 0.05);
-      }
+      if (!playing || !audioCtx) return;
+      if (mode === 'binaural' && outGain) outGain.gain.setTargetAtTime(volToGain(v), audioCtx.currentTime, 0.05);
+      // bilateral peak volume is read per-pulse by the scheduler
     }
     function updateDur() {
       els.durVal.textContent = els.dur.value + ' min';
-      if (!playing) { els.timer.firstChild.textContent = pad(els.dur.value) + ':00'; }
+      if (!playing) els.timer.firstChild.textContent = pad(els.dur.value) + ':00';
     }
-    function volToGain(v) { return (v / 100) * 0.4; } // cap to a comfortable level
 
     els.beat.addEventListener('input', updateBeat);
+    els.pace.addEventListener('input', updatePace);
     els.base.addEventListener('input', updateBase);
     els.vol.addEventListener('input', updateVol);
     els.dur.addEventListener('input', updateDur);
 
+    els.presets.addEventListener('click', e => {
+      const b = e.target.closest('.preset'); if (!b) return;
+      activePreset = b.dataset.key; els.beat.value = b.dataset.hz; updateBeat(); renderPresets();
+    });
+    els.paceChips.addEventListener('click', e => {
+      const b = e.target.closest('.chip'); if (!b) return;
+      els.pace.value = b.dataset.bpm; updatePace();
+    });
     els.waveSelect.addEventListener('click', e => {
       const b = e.target.closest('button'); if (!b) return;
       waveType = b.dataset.wave;
       [...els.waveSelect.children].forEach(c => c.classList.toggle('active', c === b));
-      if (playing && oscL && oscR) { oscL.type = waveType; oscR.type = waveType; }
+      if (playing) {
+        if (mode === 'binaural' && oscL && oscR) { oscL.type = oscR.type = waveType; }
+        if (mode === 'bilateral' && blsOsc) blsOsc.type = waveType;
+      }
     });
 
-    // ---- Timer helpers ----
-    function pad(n) { return String(n).padStart(2, '0'); }
-    function fmtTime(ms) {
-      const s = Math.max(0, Math.round(ms / 1000));
-      return pad(Math.floor(s / 60)) + ':' + pad(s % 60);
+    // ---- Mode switch ----
+    els.modeswitch.addEventListener('click', e => {
+      const b = e.target.closest('button'); if (!b || b.dataset.mode === mode) return;
+      if (playing) stop();
+      mode = b.dataset.mode;
+      [...els.modeswitch.children].forEach(c => {
+        const on = c === b; c.classList.toggle('active', on); c.setAttribute('aria-selected', on);
+      });
+      els.app.classList.toggle('mode-binaural', mode === 'binaural');
+      els.app.classList.toggle('mode-bilateral', mode === 'bilateral');
+      els.vizIdle.textContent = mode === 'bilateral'
+        ? 'Press play — the tone will alternate ear to ear'
+        : 'Press play to begin your session';
+      refreshNowTag();
+    });
+
+    // ---- Transport ----
+    els.playBtn.addEventListener('click', () => { playing ? stop() : play(); });
+
+    function setPlayBtn(isPlaying) {
+      els.playBtn.classList.toggle('is-stop', isPlaying);
+      els.playLabel.textContent = isPlaying ? 'Stop' : 'Play';
+      els.playBtn.setAttribute('aria-label', isPlaying ? 'Stop session' : 'Play session');
+      els.playIcon.innerHTML = isPlaying ? '<rect x="6" y="6" width="12" height="12" rx="2"/>' : '<path d="M8 5v14l11-7z"/>';
     }
 
-    // ---- Play / Stop ----
     function play() {
       audioCtx = new (window.AudioContext || window.webkitAudioContext)();
       if (audioCtx.state === 'suspended') audioCtx.resume();
-
-      analyser = audioCtx.createAnalyser();
-      analyser.fftSize = 2048;
-
-      oscL = audioCtx.createOscillator();
-      oscR = audioCtx.createOscillator();
-      gainNode = audioCtx.createGain();
-
-      const base = parseFloat(els.base.value);
-      const beat = parseFloat(els.beat.value);
-      oscL.type = oscR.type = waveType;
-      oscL.frequency.value = base;
-      oscR.frequency.value = base + beat;
-
-      // hard-pan L/R so the two tones reach separate ears (true binaural)
-      const merger = audioCtx.createChannelMerger(2);
-      oscL.connect(merger, 0, 0);
-      oscR.connect(merger, 0, 1);
-      merger.connect(gainNode);
-      gainNode.connect(analyser);
-      analyser.connect(audioCtx.destination);
-
-      // gentle fade-in to avoid clicks
-      gainNode.gain.setValueAtTime(0, audioCtx.currentTime);
-      gainNode.gain.linearRampToValueAtTime(volToGain(parseInt(els.vol.value, 10)), audioCtx.currentTime + 0.4);
-
-      oscL.start();
-      oscR.start();
+      mode === 'binaural' ? startBinaural() : startBilateral();
 
       playing = true;
       els.player.classList.add('playing');
       setPlayBtn(true);
       els.timerLabel.textContent = 'Time remaining';
-
       totalMs = parseInt(els.dur.value, 10) * 60 * 1000;
       endTime = performance.now() + totalMs;
-      tick();
-      tickTimer = setInterval(tick, 250);
-
-      visualize();
+      tick(); tickTimer = setInterval(tick, 250);
       sessionTimer = setTimeout(stop, totalMs);
     }
 
     function stop() {
       if (!playing && !audioCtx) return;
-      clearTimeout(sessionTimer); clearInterval(tickTimer);
+      clearTimeout(sessionTimer); clearInterval(tickTimer); clearInterval(blsTimer);
       if (rafId) cancelAnimationFrame(rafId);
       if (audioCtx) {
+        const c = audioCtx;
         try {
-          gainNode.gain.setTargetAtTime(0, audioCtx.currentTime, 0.08);
-          const c = audioCtx;
-          setTimeout(() => { try { oscL.stop(); oscR.stop(); c.close(); } catch (e) {} }, 220);
-        } catch (e) { try { audioCtx.close(); } catch (_) {} }
+          if (outGain) outGain.gain.setTargetAtTime(0, c.currentTime, 0.08);
+          if (blsEnv) blsEnv.gain.cancelScheduledValues(c.currentTime);
+          setTimeout(() => {
+            try { if (oscL) oscL.stop(); if (oscR) oscR.stop(); if (blsOsc) blsOsc.stop(); } catch (e) {}
+            try { c.close(); } catch (e) {}
+          }, 220);
+        } catch (e) { try { c.close(); } catch (_) {} }
       }
-      playing = false;
-      audioCtx = null;
+      playing = false; audioCtx = null;
+      oscL = oscR = blsOsc = blsEnv = blsPanner = analyser = outGain = null;
       els.player.classList.remove('playing');
       setPlayBtn(false);
       els.timerLabel.textContent = 'Session length';
       els.timer.firstChild.textContent = pad(els.dur.value) + ':00';
       els.progressBar.style.width = '0%';
+      els.orb.style.left = '10%'; els.orb.classList.remove('pulse');
       clearCanvas();
     }
 
     function tick() {
       const remaining = endTime - performance.now();
       els.timer.firstChild.textContent = fmtTime(remaining);
-      const pct = Math.min(100, Math.max(0, (1 - remaining / totalMs) * 100));
-      els.progressBar.style.width = pct + '%';
+      els.progressBar.style.width = clamp((1 - remaining / totalMs) * 100, 0, 100) + '%';
       if (remaining <= 0) stop();
     }
 
-    function setPlayBtn(isPlaying) {
-      els.playBtn.classList.toggle('is-stop', isPlaying);
-      els.playLabel.textContent = isPlaying ? 'Stop' : 'Play';
-      els.playBtn.setAttribute('aria-label', isPlaying ? 'Stop session' : 'Play session');
-      els.playIcon.innerHTML = isPlaying
-        ? '<rect x="6" y="6" width="12" height="12" rx="2"/>'
-        : '<path d="M8 5v14l11-7z"/>';
+    // ---- BINAURAL engine ----
+    function startBinaural() {
+      analyser = audioCtx.createAnalyser(); analyser.fftSize = 2048;
+      oscL = audioCtx.createOscillator(); oscR = audioCtx.createOscillator();
+      outGain = audioCtx.createGain();
+      const base = parseFloat(els.base.value), beat = parseFloat(els.beat.value);
+      oscL.type = oscR.type = waveType;
+      oscL.frequency.value = base; oscR.frequency.value = base + beat;
+      const merger = audioCtx.createChannelMerger(2);
+      oscL.connect(merger, 0, 0); oscR.connect(merger, 0, 1);
+      merger.connect(outGain); outGain.connect(analyser); analyser.connect(audioCtx.destination);
+      outGain.gain.setValueAtTime(0, audioCtx.currentTime);
+      outGain.gain.linearRampToValueAtTime(volToGain(parseInt(els.vol.value, 10)), audioCtx.currentTime + 0.4);
+      oscL.start(); oscR.start();
+      visualize();
     }
 
-    els.playBtn.addEventListener('click', () => { playing ? stop() : play(); });
-
-    // ---- Visualization (centered waveform + glow) ----
     function visualize() {
-      const bufferLength = analyser.frequencyBinCount;
-      const data = new Uint8Array(bufferLength);
+      const buf = analyser.frequencyBinCount, data = new Uint8Array(buf);
       const draw = () => {
         rafId = requestAnimationFrame(draw);
         analyser.getByteTimeDomainData(data);
         const w = els.canvas.clientWidth, h = els.canvas.clientHeight;
         ctx2d.clearRect(0, 0, w, h);
-
-        // fading trail background
-        ctx2d.fillStyle = 'rgba(8, 12, 26, 0.28)';
-        ctx2d.fillRect(0, 0, w, h);
-
-        const grad = ctx2d.createLinearGradient(0, 0, w, 0);
-        grad.addColorStop(0, '#6ee7ff');
-        grad.addColorStop(0.5, '#a78bfa');
-        grad.addColorStop(1, '#34d399');
-
-        ctx2d.lineWidth = 2.5;
-        ctx2d.strokeStyle = grad;
-        ctx2d.shadowBlur = 14;
-        ctx2d.shadowColor = 'rgba(110, 231, 255, 0.55)';
+        ctx2d.fillStyle = 'rgba(8, 12, 26, 0.28)'; ctx2d.fillRect(0, 0, w, h);
+        const g = ctx2d.createLinearGradient(0, 0, w, 0);
+        g.addColorStop(0, '#6ee7ff'); g.addColorStop(0.5, '#a78bfa'); g.addColorStop(1, '#34d399');
+        ctx2d.lineWidth = 2.5; ctx2d.strokeStyle = g; ctx2d.shadowBlur = 14; ctx2d.shadowColor = 'rgba(110, 231, 255, 0.55)';
         ctx2d.beginPath();
-
-        const slice = w / bufferLength;
-        let x = 0;
-        for (let i = 0; i < bufferLength; i++) {
-          const v = (data[i] - 128) / 128;   // -1 .. 1, centered
-          const y = h / 2 + v * (h / 2 - 6);
-          i === 0 ? ctx2d.moveTo(x, y) : ctx2d.lineTo(x, y);
-          x += slice;
-        }
-        ctx2d.stroke();
-        ctx2d.shadowBlur = 0;
+        const slice = w / buf; let x = 0;
+        for (let i = 0; i < buf; i++) { const v = (data[i] - 128) / 128; const y = h / 2 + v * (h / 2 - 6); i === 0 ? ctx2d.moveTo(x, y) : ctx2d.lineTo(x, y); x += slice; }
+        ctx2d.stroke(); ctx2d.shadowBlur = 0;
       };
       draw();
     }
+    function clearCanvas() { ctx2d.clearRect(0, 0, els.canvas.clientWidth, els.canvas.clientHeight); }
 
-    function clearCanvas() {
-      ctx2d.clearRect(0, 0, els.canvas.clientWidth, els.canvas.clientHeight);
+    // ---- BILATERAL (EMDR) engine ----
+    // One carrier oscillator, gated by an envelope and hard-panned fully L or R per beat.
+    function startBilateral() {
+      blsOsc = audioCtx.createOscillator();
+      blsEnv = audioCtx.createGain();
+      blsPanner = audioCtx.createStereoPanner();
+      outGain = audioCtx.createGain(); outGain.gain.value = 1; // volume applied per-pulse peak
+      blsOsc.type = waveType;
+      blsOsc.frequency.value = parseFloat(els.base.value);
+      blsEnv.gain.value = 0;
+      blsOsc.connect(blsEnv); blsEnv.connect(blsPanner); blsPanner.connect(outGain); outGain.connect(audioCtx.destination);
+      blsOsc.start();
+      blsT0 = audioCtx.currentTime + 0.1; blsK = 0;
+      blsTimer = setInterval(scheduleBls, 25);
+      animateOrb();
     }
 
-    // ---- Canvas sizing (HiDPI aware) ----
+    function halfPeriod() { return 60 / parseInt(els.pace.value, 10); } // seconds per side
+
+    function restartBlsSchedule() {
+      if (!audioCtx || !blsEnv) return;
+      const now = audioCtx.currentTime;
+      blsEnv.gain.cancelScheduledValues(now);
+      blsEnv.gain.setValueAtTime(0, now);
+      blsPanner.pan.cancelScheduledValues(now);
+      blsT0 = now + 0.06; blsK = 0;
+    }
+
+    function scheduleBls() {
+      if (!audioCtx) return;
+      const now = audioCtx.currentTime, half = halfPeriod();
+      const atk = 0.015, peak = volToGain(parseInt(els.vol.value, 10));
+      while (blsT0 + blsK * half < now + 0.15) {
+        const t = blsT0 + blsK * half;
+        if (t >= now - 0.02) {
+          const rel = Math.min(0.09, half * 0.35);
+          const sustainEnd = t + Math.max(atk + 0.01, half * 0.55);
+          blsPanner.pan.setValueAtTime(blsK % 2 === 0 ? -1 : 1, t); // even→Left, odd→Right
+          blsEnv.gain.setValueAtTime(0.0001, t);
+          blsEnv.gain.linearRampToValueAtTime(peak, t + atk);
+          blsEnv.gain.setValueAtTime(peak, sustainEnd);
+          blsEnv.gain.linearRampToValueAtTime(0.0001, sustainEnd + rel);
+        }
+        blsK++;
+      }
+    }
+
+    const easeInOut = p => 0.5 - 0.5 * Math.cos(Math.PI * clamp(p, 0, 1));
+    function animateOrb() {
+      const L = 10, R = 90; // % positions
+      const step = () => {
+        rafId = requestAnimationFrame(step);
+        if (!audioCtx) return;
+        const half = halfPeriod();
+        const elapsed = audioCtx.currentTime - blsT0;
+        if (elapsed < 0) { els.orb.style.left = L + '%'; return; }
+        const n = Math.floor(elapsed / half);
+        const phase = elapsed / half - n;
+        const fromPos = (n % 2 === 0) ? L : R;   // orb sits at the ear that just pulsed
+        const toPos   = (n % 2 === 0) ? R : L;
+        els.orb.style.left = (fromPos + (toPos - fromPos) * easeInOut(phase)) + '%';
+        // pulse-pop near each arrival/strike
+        els.orb.classList.toggle('pulse', phase < 0.14 || phase > 0.92);
+      };
+      step();
+    }
+
+    // ---- Canvas sizing ----
     function resizeCanvas() {
-      const dpr = window.devicePixelRatio || 1;
-      const rect = els.canvas.getBoundingClientRect();
+      const dpr = window.devicePixelRatio || 1, rect = els.canvas.getBoundingClientRect();
       els.canvas.width = Math.max(1, Math.round(rect.width * dpr));
       els.canvas.height = Math.max(1, Math.round(rect.height * dpr));
       ctx2d.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -743,9 +671,8 @@
     window.addEventListener('resize', resizeCanvas);
 
     // ---- Init ----
-    renderPresets();
-    resizeCanvas();
-    updateBeat(); updateBase(); updateVol(); updateDur();
+    renderPresets(); renderPaceChips(); resizeCanvas();
+    updateBeat(); updatePace(); updateBase(); updateVol(); updateDur(); refreshNowTag();
   </script>
 </body>
 </html>
