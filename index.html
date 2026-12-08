@@ -556,7 +556,7 @@
       els.timerLabel.textContent = 'Session length';
       els.timer.firstChild.textContent = pad(els.dur.value) + ':00';
       els.progressBar.style.width = '0%';
-      els.orb.style.left = '10%'; els.orb.classList.remove('pulse');
+      els.orb.style.left = '10%'; els.orb.style.transform = 'none'; els.orb.classList.remove('pulse');
       clearCanvas();
     }
 
@@ -654,30 +654,21 @@
       }
     }
 
-    const easeInOut = p => 0.5 - 0.5 * Math.cos(Math.PI * clamp(p, 0, 1));
     function animateOrb() {
-      const L = 10, R = 90; // % positions
+      const L = 10, R = 90, TWO_PI = Math.PI * 2; // % positions
       const step = () => {
         rafId = requestAnimationFrame(step);
         if (!audioCtx) return;
-        const half = halfPeriod();
+        // Continuous pendulum: the orb never stops. It eases through each ear
+        // (slowest there, fastest at centre) and the tone fires exactly as it
+        // arrives — one L→R→L cycle spans two beats (2 × half-period).
+        const period = 2 * halfPeriod();
         const elapsed = audioCtx.currentTime - blsT0;
-        if (elapsed < 0) { els.orb.style.left = L + '%'; return; }
-        const toneFrac = clamp((parseInt(els.tone.value, 10) / 1000) / half, 0, 1);
-        const n = Math.floor(elapsed / half);
-        const phase = elapsed / half - n;
-        const fromPos = (n % 2 === 0) ? L : R;   // ear where the tone is sounding
-        const toPos   = (n % 2 === 0) ? R : L;
-        if (phase < toneFrac) {
-          // tone is playing: orb parked at the active ear, pulsing
-          els.orb.style.left = fromPos + '%';
-          els.orb.classList.add('pulse');
-        } else {
-          // pause: orb glides across to the next ear, arriving as the next tone starts
-          const travel = toneFrac >= 1 ? 1 : (phase - toneFrac) / (1 - toneFrac);
-          els.orb.style.left = (fromPos + (toPos - fromPos) * easeInOut(travel)) + '%';
-          els.orb.classList.remove('pulse');
-        }
+        const ph = elapsed <= 0 ? 0 : (elapsed % period) / period;   // 0..1
+        const c = Math.cos(TWO_PI * ph);          // +1 at left beat, -1 at right beat
+        const u = 0.5 - 0.5 * c;                   // 0 → left, 1 → right (smooth)
+        els.orb.style.left = (L + (R - L) * u) + '%';
+        els.orb.style.transform = 'scale(' + (1 + 0.1 * c * c) + ')'; // gentle swell at each ear
       };
       step();
     }
