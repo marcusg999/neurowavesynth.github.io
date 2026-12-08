@@ -280,9 +280,9 @@
       <div class="presets" id="presets" role="group"></div>
     </section>
 
-    <!-- Pace presets (bilateral only) -->
-    <section class="card only-bilateral" aria-label="EMDR pace presets">
-      <p class="section-title" style="margin-bottom:12px">Pace presets</p>
+    <!-- Rhythm presets (bilateral only) -->
+    <section class="card only-bilateral" aria-label="EMDR rhythm presets">
+      <p class="section-title" style="margin-bottom:12px">Rhythm presets</p>
       <div class="chips" id="paceChips" role="group"></div>
     </section>
 
@@ -296,11 +296,18 @@
         <input type="range" id="binauralBeat" min="0.5" max="40" value="10" step="0.5">
       </div>
 
-      <!-- Bilateral: pace -->
+      <!-- Bilateral: tone length -->
       <div class="field only-bilateral">
-        <label for="paceBpm"><span class="name">Pace</span><span class="val" id="paceValue">60 BPM</span></label>
-        <div class="hint">How fast the tone alternates between ears · one side per beat</div>
-        <input type="range" id="paceBpm" min="20" max="180" value="60" step="2">
+        <label for="toneMs"><span class="name">Tone length</span><span class="val" id="toneValue">250 ms</span></label>
+        <div class="hint">How long each tone sounds in one ear</div>
+        <input type="range" id="toneMs" min="50" max="800" value="250" step="10">
+      </div>
+
+      <!-- Bilateral: pause -->
+      <div class="field only-bilateral">
+        <label for="pauseMs"><span class="name">Pause between</span><span class="val" id="pauseValue">350 ms</span></label>
+        <div class="hint">Silence before the tone switches to the other ear</div>
+        <input type="range" id="pauseMs" min="0" max="1500" value="350" step="10">
       </div>
 
       <div class="field">
@@ -363,8 +370,8 @@
       app: $('app'), player: $('player'), canvas: $('waveform'), orb: $('orb'), vizIdle: $('vizIdle'),
       timer: $('timer'), timerLabel: $('timerLabel'), nowTag: $('nowTag'), progressBar: $('progressBar'),
       playBtn: $('playBtn'), playIcon: $('playIcon'), playLabel: $('playLabel'),
-      base: $('baseFrequency'), beat: $('binauralBeat'), pace: $('paceBpm'), dur: $('duration'), vol: $('volume'),
-      baseVal: $('baseFrequencyValue'), beatVal: $('binauralBeatValue'), paceVal: $('paceValue'),
+      base: $('baseFrequency'), beat: $('binauralBeat'), tone: $('toneMs'), pause: $('pauseMs'), dur: $('duration'), vol: $('volume'),
+      baseVal: $('baseFrequencyValue'), beatVal: $('binauralBeatValue'), toneVal: $('toneValue'), pauseVal: $('pauseValue'),
       durVal: $('durationValue'), volVal: $('volumeValue'),
       presets: $('presets'), paceChips: $('paceChips'), waveSelect: $('waveform-select'), modeswitch: $('modeswitch'),
     };
@@ -394,18 +401,19 @@
         </button>`).join('');
     }
 
-    // ---- Pace presets (bilateral) ----
-    const PACES = [
-      { bpm: 40,  t: 'Slow',     s: 'grounding' },
-      { bpm: 60,  t: 'Calm',     s: 'standard' },
-      { bpm: 90,  t: 'Brisk',    s: 'active' },
-      { bpm: 130, t: 'Fast',     s: 'intense' },
+    // ---- Rhythm presets (bilateral) — tone length + pause, in ms ----
+    const RHYTHMS = [
+      { t: 'Slow',  tone: 350, pause: 850 },
+      { t: 'Calm',  tone: 250, pause: 450 },
+      { t: 'Brisk', tone: 180, pause: 270 },
+      { t: 'Fast',  tone: 130, pause: 170 },
     ];
-    function renderPaceChips() {
-      const cur = parseInt(els.pace.value, 10);
-      els.paceChips.innerHTML = PACES.map(p => `
-        <button class="chip ${p.bpm===cur?'active':''}" data-bpm="${p.bpm}">
-          <div class="t">${p.t}</div><div class="s">${p.bpm} BPM</div>
+    const cadence = (tone, pause) => Math.round(60000 / (tone + pause)); // alternations per minute
+    function renderRhythmChips() {
+      const tn = parseInt(els.tone.value, 10), pz = parseInt(els.pause.value, 10);
+      els.paceChips.innerHTML = RHYTHMS.map(r => `
+        <button class="chip ${r.tone===tn && r.pause===pz ? 'active':''}" data-tone="${r.tone}" data-pause="${r.pause}">
+          <div class="t">${r.t}</div><div class="s">${cadence(r.tone, r.pause)}/min</div>
         </button>`).join('');
     }
 
@@ -421,7 +429,7 @@
         const v = parseFloat(els.beat.value);
         els.nowTag.innerHTML = `${bandName(v)} · ${v.toFixed(1)}&nbsp;Hz`;
       } else {
-        els.nowTag.innerHTML = `EMDR · ${parseInt(els.pace.value,10)}&nbsp;BPM`;
+        els.nowTag.innerHTML = `EMDR · ${cadence(parseInt(els.tone.value,10), parseInt(els.pause.value,10))}/min`;
       }
     }
 
@@ -431,9 +439,10 @@
       if (playing && mode === 'binaural' && oscR && audioCtx) oscR.frequency.setTargetAtTime(parseFloat(els.base.value) + v, audioCtx.currentTime, 0.05);
       syncPresetFromBeat(); refreshNowTag();
     }
-    function updatePace() {
-      els.paceVal.textContent = parseInt(els.pace.value,10) + ' BPM';
-      renderPaceChips(); refreshNowTag();
+    function updateRhythm() {
+      els.toneVal.textContent = parseInt(els.tone.value,10) + ' ms';
+      els.pauseVal.textContent = parseInt(els.pause.value,10) + ' ms';
+      renderRhythmChips(); refreshNowTag();
       if (playing && mode === 'bilateral') restartBlsSchedule();
     }
     function updateBase() {
@@ -460,7 +469,8 @@
     }
 
     els.beat.addEventListener('input', updateBeat);
-    els.pace.addEventListener('input', updatePace);
+    els.tone.addEventListener('input', updateRhythm);
+    els.pause.addEventListener('input', updateRhythm);
     els.base.addEventListener('input', updateBase);
     els.vol.addEventListener('input', updateVol);
     els.dur.addEventListener('input', updateDur);
@@ -471,7 +481,7 @@
     });
     els.paceChips.addEventListener('click', e => {
       const b = e.target.closest('.chip'); if (!b) return;
-      els.pace.value = b.dataset.bpm; updatePace();
+      els.tone.value = b.dataset.tone; els.pause.value = b.dataset.pause; updateRhythm();
     });
     els.waveSelect.addEventListener('click', e => {
       const b = e.target.closest('button'); if (!b) return;
@@ -611,7 +621,7 @@
       animateOrb();
     }
 
-    function halfPeriod() { return 60 / parseInt(els.pace.value, 10); } // seconds per side
+    function halfPeriod() { return (parseInt(els.tone.value, 10) + parseInt(els.pause.value, 10)) / 1000; } // seconds per side (tone + pause)
 
     function restartBlsSchedule() {
       if (!audioCtx || !blsEnv) return;
@@ -625,17 +635,20 @@
     function scheduleBls() {
       if (!audioCtx) return;
       const now = audioCtx.currentTime, half = halfPeriod();
-      const atk = 0.015, peak = volToGain(parseInt(els.vol.value, 10));
-      while (blsT0 + blsK * half < now + 0.15) {
+      const toneS = parseInt(els.tone.value, 10) / 1000;
+      const peak = volToGain(parseInt(els.vol.value, 10));
+      const atk = Math.min(0.015, toneS * 0.4);
+      const rel = Math.min(0.05, toneS * 0.4);
+      while (blsT0 + blsK * half < now + 0.2) {
         const t = blsT0 + blsK * half;
         if (t >= now - 0.02) {
-          const rel = Math.min(0.09, half * 0.35);
-          const sustainEnd = t + Math.max(atk + 0.01, half * 0.55);
+          const relStart = Math.max(t + atk, t + toneS - rel); // ramp down so tone lasts ~toneS
           blsPanner.pan.setValueAtTime(blsK % 2 === 0 ? -1 : 1, t); // even→Left, odd→Right
           blsEnv.gain.setValueAtTime(0.0001, t);
           blsEnv.gain.linearRampToValueAtTime(peak, t + atk);
-          blsEnv.gain.setValueAtTime(peak, sustainEnd);
-          blsEnv.gain.linearRampToValueAtTime(0.0001, sustainEnd + rel);
+          blsEnv.gain.setValueAtTime(peak, relStart);
+          blsEnv.gain.linearRampToValueAtTime(0.0001, relStart + rel);
+          // silence (pause) until the next beat at t + half
         }
         blsK++;
       }
@@ -650,13 +663,21 @@
         const half = halfPeriod();
         const elapsed = audioCtx.currentTime - blsT0;
         if (elapsed < 0) { els.orb.style.left = L + '%'; return; }
+        const toneFrac = clamp((parseInt(els.tone.value, 10) / 1000) / half, 0, 1);
         const n = Math.floor(elapsed / half);
         const phase = elapsed / half - n;
-        const fromPos = (n % 2 === 0) ? L : R;   // orb sits at the ear that just pulsed
+        const fromPos = (n % 2 === 0) ? L : R;   // ear where the tone is sounding
         const toPos   = (n % 2 === 0) ? R : L;
-        els.orb.style.left = (fromPos + (toPos - fromPos) * easeInOut(phase)) + '%';
-        // pulse-pop near each arrival/strike
-        els.orb.classList.toggle('pulse', phase < 0.14 || phase > 0.92);
+        if (phase < toneFrac) {
+          // tone is playing: orb parked at the active ear, pulsing
+          els.orb.style.left = fromPos + '%';
+          els.orb.classList.add('pulse');
+        } else {
+          // pause: orb glides across to the next ear, arriving as the next tone starts
+          const travel = toneFrac >= 1 ? 1 : (phase - toneFrac) / (1 - toneFrac);
+          els.orb.style.left = (fromPos + (toPos - fromPos) * easeInOut(travel)) + '%';
+          els.orb.classList.remove('pulse');
+        }
       };
       step();
     }
@@ -671,8 +692,8 @@
     window.addEventListener('resize', resizeCanvas);
 
     // ---- Init ----
-    renderPresets(); renderPaceChips(); resizeCanvas();
-    updateBeat(); updatePace(); updateBase(); updateVol(); updateDur(); refreshNowTag();
+    renderPresets(); renderRhythmChips(); resizeCanvas();
+    updateBeat(); updateRhythm(); updateBase(); updateVol(); updateDur(); refreshNowTag();
   </script>
 </body>
 </html>
