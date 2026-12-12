@@ -370,6 +370,8 @@
     let currentUrl = null;       // object URL of the current clip (revoked on change)
     let wakeLock = null;         // Screen Wake Lock sentinel
     let rerenderTimer = null;    // debounce for mid-session parameter changes
+    let fadeRAF = null, fading = false; // session-start volume fade-in
+    const FADE_MS = 4000;        // gentle ease-in over the first few seconds
 
     const $ = id => document.getElementById(id);
     const els = {
@@ -467,6 +469,7 @@
     function updateVol() {
       const v = parseInt(els.vol.value, 10);
       els.volVal.textContent = v + '%';
+      cancelFade();               // a manual change takes over from any in-progress fade
       els.bgAudio.volume = volScale(v);
     }
     function updateDur() {
@@ -528,6 +531,7 @@
     function play() {
       // Build and start the clip synchronously inside the tap so iOS keeps audio unlocked.
       loadClip();
+      startFadeIn();
       playing = true;
       els.player.classList.add('playing');
       setPlayBtn(true);
@@ -543,6 +547,7 @@
 
     function stop() {
       if (!playing) return;
+      cancelFade();
       clearTimeout(sessionTimer); clearInterval(tickTimer); clearTimeout(rerenderTimer);
       if (rafId) cancelAnimationFrame(rafId);
       try { els.bgAudio.pause(); els.bgAudio.removeAttribute('src'); els.bgAudio.load(); } catch (e) {}
@@ -639,12 +644,31 @@
       const wasPlaying = !els.bgAudio.paused;
       els.bgAudio.src = url;
       els.bgAudio.loop = true;
-      els.bgAudio.volume = volScale(parseInt(els.vol.value, 10));
+      if (!fading) els.bgAudio.volume = volScale(parseInt(els.vol.value, 10)); // don't clobber an active fade-in
       const pr = els.bgAudio.play();
       if (pr && pr.catch) pr.catch(() => {});
       if (old) setTimeout(() => URL.revokeObjectURL(old), 300);
       void wasPlaying;
     }
+
+    // ---- Session-start fade-in: ramp the element volume 0 → target over FADE_MS ----
+    function startFadeIn() {
+      cancelFade();
+      const target = volScale(parseInt(els.vol.value, 10));
+      if (target <= 0) return;
+      fading = true;
+      const t0 = performance.now();
+      try { els.bgAudio.volume = 0; } catch (e) {}
+      const step = () => {
+        const p = clamp((performance.now() - t0) / FADE_MS, 0, 1);
+        const eased = 0.5 - 0.5 * Math.cos(Math.PI * p); // smooth S-curve ease
+        try { els.bgAudio.volume = target * eased; } catch (e) {}
+        if (p < 1) { fadeRAF = requestAnimationFrame(step); }
+        else { fadeRAF = null; fading = false; }
+      };
+      fadeRAF = requestAnimationFrame(step);
+    }
+    function cancelFade() { if (fadeRAF) cancelAnimationFrame(fadeRAF); fadeRAF = null; fading = false; }
 
     // ---- Screen Wake Lock (prevents auto-sleep while the app is open) ----
     async function acquireWakeLock() {
