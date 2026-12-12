@@ -273,12 +273,8 @@
           <span id="playLabel">Play</span>
         </button>
       </div>
-      <p class="bg-hint" id="bgHint">Keeps playing with the screen locked. Tap Stop to end.</p>
+      <p class="bg-hint" id="bgHint">Keeps playing until you tap Stop — the screen is kept awake so it won't cut out.</p>
     </section>
-
-    <!-- Background playback element: a seamless looping clip plays here so sound
-         continues over the lock screen / with the display off. -->
-    <audio id="bgAudio" loop playsinline preload="auto" style="display:none"></audio>
 
     <!-- Brainwave presets (binaural only) -->
     <section class="card only-binaural" aria-label="Brainwave presets">
@@ -367,21 +363,25 @@
     let playing = false;
     let waveType = 'sine';
     let mode = 'binaural';
-    let currentUrl = null;       // object URL of the current clip (revoked on change)
+    // Audio loops gaplessly in Web Audio (AudioBufferSourceNode.loop) — HTML <audio>
+    // can't loop without a seam. A GainNode carries volume + the session fade-in
+    // (works on every platform, iOS included). Wake Lock keeps the device awake so
+    // the context keeps running while the app is open.
+    let audioCtx = null, srcNode = null, gainNode = null, loopStart = 0;
     let wakeLock = null;         // Screen Wake Lock sentinel
     let rerenderTimer = null;    // debounce for mid-session parameter changes
-    let fadeRAF = null, fading = false; // session-start volume fade-in
-    const FADE_MS = 4000;        // gentle ease-in over the first few seconds
+    const FADE_S = 4;            // session-start volume fade-in (seconds)
 
     const $ = id => document.getElementById(id);
     const els = {
       app: $('app'), player: $('player'), canvas: $('waveform'), orb: $('orb'), vizIdle: $('vizIdle'),
       timer: $('timer'), timerLabel: $('timerLabel'), nowTag: $('nowTag'), progressBar: $('progressBar'),
-      playBtn: $('playBtn'), playIcon: $('playIcon'), playLabel: $('playLabel'), bgAudio: $('bgAudio'),
+      playBtn: $('playBtn'), playIcon: $('playIcon'), playLabel: $('playLabel'),
       base: $('baseFrequency'), beat: $('binauralBeat'), tone: $('toneMs'), pause: $('pauseMs'), dur: $('duration'), vol: $('volume'),
       baseVal: $('baseFrequencyValue'), beatVal: $('binauralBeatValue'), toneVal: $('toneValue'), pauseVal: $('pauseValue'),
       durVal: $('durationValue'), volVal: $('volumeValue'),
       presets: $('presets'), paceChips: $('paceChips'), waveSelect: $('waveform-select'), modeswitch: $('modeswitch'),
+      // (no media element — playback is pure Web Audio, looped gaplessly)
     };
     const ctx2d = els.canvas.getContext('2d');
 
@@ -447,7 +447,7 @@
     function scheduleRerender() {
       if (!playing) return;
       clearTimeout(rerenderTimer);
-      rerenderTimer = setTimeout(loadClip, 160);
+      rerenderTimer = setTimeout(rebuild, 160);
     }
 
     function updateBeat() {
@@ -469,8 +469,11 @@
     function updateVol() {
       const v = parseInt(els.vol.value, 10);
       els.volVal.textContent = v + '%';
-      cancelFade();               // a manual change takes over from any in-progress fade
-      els.bgAudio.volume = volScale(v);
+      if (playing && gainNode && audioCtx) {
+        const t = audioCtx.currentTime;
+        gainNode.gain.cancelScheduledValues(t);        // override any in-progress fade-in
+        gainNode.gain.setTargetAtTime(volScale(v), t, 0.03);
+      }
     }
     function updateDur() {
       els.durVal.textContent = els.dur.value + ' min';
@@ -529,9 +532,14 @@
 
     // ---- Transport ----
     function play() {
-      // Build and start the clip synchronously inside the tap so iOS keeps audio unlocked.
-      loadClip();
-      startFadeIn();
+      // Create the graph synchronously inside the tap so iOS unlocks audio.
+      audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      gainNode = audioCtx.createGain();
+      gainNode.connect(audioCtx.destination);
+      startSource(buildBuffer());   // gapless looping source
+      startFadeIn();                // ramp gain 0 → target
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+
       playing = true;
       els.player.classList.add('playing');
       setPlayBtn(true);
@@ -547,14 +555,19 @@
 
     function stop() {
       if (!playing) return;
-      cancelFade();
       clearTimeout(sessionTimer); clearInterval(tickTimer); clearTimeout(rerenderTimer);
       if (rafId) cancelAnimationFrame(rafId);
-      try { els.bgAudio.pause(); els.bgAudio.removeAttribute('src'); els.bgAudio.load(); } catch (e) {}
-      if (currentUrl) { URL.revokeObjectURL(currentUrl); currentUrl = null; }
+      if (audioCtx) {
+        const c = audioCtx, g = gainNode, s = srcNode;
+        try {
+          g.gain.cancelScheduledValues(c.currentTime);
+          g.gain.setTargetAtTime(0.0001, c.currentTime, 0.08); // brief fade-out, no click
+        } catch (e) {}
+        setTimeout(() => { try { if (s) s.stop(); } catch (e) {} try { c.close(); } catch (e) {} }, 220);
+      }
+      playing = false; audioCtx = null; srcNode = null; gainNode = null;
       releaseWakeLock();
       if ('mediaSession' in navigator) navigator.mediaSession.playbackState = 'none';
-      playing = false;
       els.player.classList.remove('playing');
       setPlayBtn(false);
       els.timerLabel.textContent = 'Session length';
@@ -571,8 +584,8 @@
       if (remaining <= 0) stop();
     }
 
-    // ---- Clip rendering: synthesize a seamless looping WAV, play via <audio> ----
-    const SR = 44100, PEAK = 0.9;
+    // ---- Seamless loop synthesis ----
+    const PEAK = 0.9;
     function waveSample(type, phase) { // phase in cycles
       const x = phase - Math.floor(phase);
       switch (type) {
@@ -583,16 +596,16 @@
       }
     }
 
-    // Returns {left:Float32Array, right:Float32Array} for one seamless loop.
-    function renderLoopPCM() {
+    // Returns {left:Float32Array, right:Float32Array} for one seamless loop at rate `sr`.
+    function renderLoopPCM(sr) {
       if (mode === 'binaural') {
         // 2.0 s loops seamlessly: carrier is integer Hz and beat a multiple of 0.5 Hz,
         // so both channels complete a whole number of cycles in 2 seconds.
-        const dur = 2.0, n = Math.round(SR * dur);
+        const dur = 2.0, n = Math.round(sr * dur);
         const base = parseFloat(els.base.value), beat = parseFloat(els.beat.value);
         const L = new Float32Array(n), R = new Float32Array(n);
         for (let i = 0; i < n; i++) {
-          const t = i / SR;
+          const t = i / sr;
           L[i] = PEAK * waveSample(waveType, base * t);
           R[i] = PEAK * waveSample(waveType, (base + beat) * t);
         }
@@ -601,12 +614,12 @@
       // bilateral: one full L→R cycle; silence at the loop boundary ⇒ seamless.
       const tone = parseInt(els.tone.value, 10) / 1000;
       const pause = parseInt(els.pause.value, 10) / 1000;
-      const half = tone + pause, dur = 2 * half, n = Math.max(1, Math.round(SR * dur));
+      const half = tone + pause, dur = 2 * half, n = Math.max(1, Math.round(sr * dur));
       const base = parseFloat(els.base.value);
       const atk = Math.min(0.015, tone * 0.4), rel = Math.min(0.05, tone * 0.4);
       const L = new Float32Array(n), R = new Float32Array(n);
       for (let i = 0; i < n; i++) {
-        const t = i / SR;
+        const t = i / sr;
         const k = t < half ? 0 : 1;      // 0 → left beat, 1 → right beat
         const local = t - k * half;
         let env = 0;
@@ -621,63 +634,50 @@
       return { left: L, right: R };
     }
 
-    function pcmToWavBlob(left, right) {
-      const n = left.length, blockAlign = 4, dataLen = n * blockAlign;
-      const dv = new DataView(new ArrayBuffer(44 + dataLen));
-      let p = 0;
-      const str = s => { for (let i = 0; i < s.length; i++) dv.setUint8(p++, s.charCodeAt(i)); };
-      const u32 = v => { dv.setUint32(p, v, true); p += 4; };
-      const u16 = v => { dv.setUint16(p, v, true); p += 2; };
-      str('RIFF'); u32(36 + dataLen); str('WAVE'); str('fmt '); u32(16); u16(1); u16(2); u32(SR); u32(SR * blockAlign); u16(blockAlign); u16(16); str('data'); u32(dataLen);
-      for (let i = 0; i < n; i++) {
-        let l = clamp(left[i], -1, 1), r = clamp(right[i], -1, 1);
-        dv.setInt16(p, l < 0 ? l * 0x8000 : l * 0x7FFF, true); p += 2;
-        dv.setInt16(p, r < 0 ? r * 0x8000 : r * 0x7FFF, true); p += 2;
-      }
-      return new Blob([dv.buffer], { type: 'audio/wav' });
+    function buildBuffer() {
+      const sr = audioCtx.sampleRate;
+      const { left, right } = renderLoopPCM(sr);
+      const buf = audioCtx.createBuffer(2, left.length, sr);
+      buf.copyToChannel(left, 0); buf.copyToChannel(right, 1);
+      return buf;
     }
 
-    function loadClip() {
-      const { left, right } = renderLoopPCM();
-      const url = URL.createObjectURL(pcmToWavBlob(left, right));
-      const old = currentUrl; currentUrl = url;
-      const wasPlaying = !els.bgAudio.paused;
-      els.bgAudio.src = url;
-      els.bgAudio.loop = true;
-      if (!fading) els.bgAudio.volume = volScale(parseInt(els.vol.value, 10)); // don't clobber an active fade-in
-      const pr = els.bgAudio.play();
-      if (pr && pr.catch) pr.catch(() => {});
-      if (old) setTimeout(() => URL.revokeObjectURL(old), 300);
-      void wasPlaying;
+    // Start (or seamlessly swap to) a gaplessly-looping source.
+    function startSource(buf) {
+      const old = srcNode;
+      srcNode = audioCtx.createBufferSource();
+      srcNode.buffer = buf;
+      srcNode.loop = true;          // sample-accurate, gap-free loop on the audio thread
+      srcNode.connect(gainNode);
+      srcNode.start();
+      loopStart = audioCtx.currentTime;
+      if (old) { try { old.stop(); old.disconnect(); } catch (e) {} }
     }
 
-    // ---- Session-start fade-in: ramp the element volume 0 → target over FADE_MS ----
+    // Rebuild the loop after a sound-shaping change (debounced via scheduleRerender).
+    function rebuild() {
+      if (!playing || !audioCtx) return;
+      startSource(buildBuffer());
+    }
+
+    // ---- Session-start fade-in: GainNode ramp 0 → target over FADE_S ----
     function startFadeIn() {
-      cancelFade();
-      const target = volScale(parseInt(els.vol.value, 10));
-      if (target <= 0) return;
-      fading = true;
-      const t0 = performance.now();
-      try { els.bgAudio.volume = 0; } catch (e) {}
-      const step = () => {
-        const p = clamp((performance.now() - t0) / FADE_MS, 0, 1);
-        const eased = 0.5 - 0.5 * Math.cos(Math.PI * p); // smooth S-curve ease
-        try { els.bgAudio.volume = target * eased; } catch (e) {}
-        if (p < 1) { fadeRAF = requestAnimationFrame(step); }
-        else { fadeRAF = null; fading = false; }
-      };
-      fadeRAF = requestAnimationFrame(step);
+      if (!gainNode || !audioCtx) return;
+      const target = Math.max(0.0001, volScale(parseInt(els.vol.value, 10)));
+      const t = audioCtx.currentTime;
+      gainNode.gain.cancelScheduledValues(t);
+      gainNode.gain.setValueAtTime(0.0001, t);
+      gainNode.gain.linearRampToValueAtTime(target, t + FADE_S);
     }
-    function cancelFade() { if (fadeRAF) cancelAnimationFrame(fadeRAF); fadeRAF = null; fading = false; }
 
-    // ---- Screen Wake Lock (prevents auto-sleep while the app is open) ----
+    // ---- Screen Wake Lock (keeps the context running while the app is open) ----
     async function acquireWakeLock() {
       try {
         if ('wakeLock' in navigator) {
           wakeLock = await navigator.wakeLock.request('screen');
           wakeLock.addEventListener('release', () => { wakeLock = null; });
         }
-      } catch (e) { /* denied or unsupported — audio still loops via <audio> */ }
+      } catch (e) { /* denied or unsupported */ }
     }
     function releaseWakeLock() { try { if (wakeLock) wakeLock.release(); } catch (e) {} wakeLock = null; }
 
@@ -690,7 +690,7 @@
           artist: mode === 'binaural' ? 'Binaural beats' : 'Bilateral (EMDR)',
           album: 'Neural soundscape',
         });
-        navigator.mediaSession.setActionHandler('play',  () => { if (!playing) play(); else els.bgAudio.play().catch(() => {}); });
+        navigator.mediaSession.setActionHandler('play',  () => { if (!playing) play(); else if (audioCtx) audioCtx.resume(); });
         navigator.mediaSession.setActionHandler('pause', () => stop());
         navigator.mediaSession.setActionHandler('stop',  () => stop());
         navigator.mediaSession.playbackState = 'playing';
@@ -701,7 +701,7 @@
     document.addEventListener('visibilitychange', () => {
       if (document.visibilityState === 'visible' && playing) {
         acquireWakeLock();
-        if (els.bgAudio.paused) els.bgAudio.play().catch(() => {});
+        if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
         if (performance.now() >= endTime) stop(); else tick();
       }
     });
@@ -734,10 +734,11 @@
     }
 
     function updateOrb() {
-      // Drive the pendulum from the actual <audio> playback position so the orb
-      // stays locked to the sound (and to each loop). One L→R→L cycle = clip length.
+      // Drive the pendulum from the audio clock so the orb stays locked to the sound.
+      if (!audioCtx) return;
       const period = 2 * halfPeriod();
-      const ph = period > 0 ? ((els.bgAudio.currentTime % period) / period) : 0;
+      const el = (((audioCtx.currentTime - loopStart) % period) + period) % period;
+      const ph = period > 0 ? el / period : 0;
       const c = Math.cos(2 * Math.PI * ph);  // +1 at left beat, -1 at right beat
       const u = 0.5 - 0.5 * c;               // 0 → left, 1 → right (smooth)
       els.orb.style.left = (10 + 80 * u) + '%';
