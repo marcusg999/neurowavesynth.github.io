@@ -154,6 +154,7 @@
   .btn svg { width: 18px; height: 18px; }
   .btn-primary { flex: 1; color: #06121f; background: linear-gradient(135deg, var(--accent), #8ad4ff); box-shadow: 0 10px 28px rgba(110, 231, 255, 0.3); }
   .btn-primary.is-stop { color: #fff; background: linear-gradient(135deg, #fb7185, #f472b6); box-shadow: 0 10px 28px rgba(251, 113, 133, 0.3); }
+  .bg-hint { margin: 11px 2px 0; text-align: center; font-size: 0.74rem; color: var(--text-faint); }
 
   /* ---------- Controls ---------- */
   .section-title {
@@ -272,7 +273,12 @@
           <span id="playLabel">Play</span>
         </button>
       </div>
+      <p class="bg-hint" id="bgHint">Keeps playing with the screen locked. Tap Stop to end.</p>
     </section>
+
+    <!-- Background playback element: a seamless looping clip plays here so sound
+         continues over the lock screen / with the display off. -->
+    <audio id="bgAudio" loop playsinline preload="auto" style="display:none"></audio>
 
     <!-- Brainwave presets (binaural only) -->
     <section class="card only-binaural" aria-label="Brainwave presets">
@@ -351,25 +357,25 @@
   <script>
     'use strict';
 
-    // ---- Shared audio state ----
-    let audioCtx = null, analyser = null, outGain = null;
+    // ---- Shared state ----
+    // Audio is rendered into a short, seamlessly-looping WAV clip and played through
+    // a plain <audio> element. Media-element playback (unlike raw Web Audio) keeps
+    // going with the screen off / phone locked, and a looping clip needs no running
+    // JS timer — so the tones continue until the user stops or closes the app.
     let rafId = null, sessionTimer = null, tickTimer = null;
     let endTime = 0, totalMs = 0;
     let playing = false;
     let waveType = 'sine';
     let mode = 'binaural';
-
-    // binaural nodes
-    let oscL = null, oscR = null;
-    // bilateral nodes + scheduler
-    let blsOsc = null, blsEnv = null, blsPanner = null;
-    let blsTimer = null, blsT0 = 0, blsK = 0;
+    let currentUrl = null;       // object URL of the current clip (revoked on change)
+    let wakeLock = null;         // Screen Wake Lock sentinel
+    let rerenderTimer = null;    // debounce for mid-session parameter changes
 
     const $ = id => document.getElementById(id);
     const els = {
       app: $('app'), player: $('player'), canvas: $('waveform'), orb: $('orb'), vizIdle: $('vizIdle'),
       timer: $('timer'), timerLabel: $('timerLabel'), nowTag: $('nowTag'), progressBar: $('progressBar'),
-      playBtn: $('playBtn'), playIcon: $('playIcon'), playLabel: $('playLabel'),
+      playBtn: $('playBtn'), playIcon: $('playIcon'), playLabel: $('playLabel'), bgAudio: $('bgAudio'),
       base: $('baseFrequency'), beat: $('binauralBeat'), tone: $('toneMs'), pause: $('pauseMs'), dur: $('duration'), vol: $('volume'),
       baseVal: $('baseFrequencyValue'), beatVal: $('binauralBeatValue'), toneVal: $('toneValue'), pauseVal: $('pauseValue'),
       durVal: $('durationValue'), volVal: $('volumeValue'),
@@ -380,7 +386,7 @@
     const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
     function pad(n) { return String(n).padStart(2, '0'); }
     function fmtTime(ms) { const s = Math.max(0, Math.round(ms / 1000)); return pad(Math.floor(s / 60)) + ':' + pad(s % 60); }
-    function volToGain(v) { return (v / 100) * 0.4; } // comfortable ceiling
+    function volScale(v) { return clamp(v / 100, 0, 1); } // maps slider → <audio>.volume
 
     // ---- Brainwave presets (binaural) ----
     const PRESETS = [
@@ -433,35 +439,35 @@
       }
     }
 
+    // A parameter that changes the sound itself re-renders the looping clip
+    // (debounced so dragging a slider doesn't thrash). Volume is applied live on
+    // the <audio> element, so it needs no re-render.
+    function scheduleRerender() {
+      if (!playing) return;
+      clearTimeout(rerenderTimer);
+      rerenderTimer = setTimeout(loadClip, 160);
+    }
+
     function updateBeat() {
       const v = parseFloat(els.beat.value);
       els.beatVal.textContent = v.toFixed(1) + ' Hz';
-      if (playing && mode === 'binaural' && oscR && audioCtx) oscR.frequency.setTargetAtTime(parseFloat(els.base.value) + v, audioCtx.currentTime, 0.05);
       syncPresetFromBeat(); refreshNowTag();
+      if (mode === 'binaural') scheduleRerender();
     }
     function updateRhythm() {
       els.toneVal.textContent = parseInt(els.tone.value,10) + ' ms';
       els.pauseVal.textContent = parseInt(els.pause.value,10) + ' ms';
       renderRhythmChips(); refreshNowTag();
-      if (playing && mode === 'bilateral') restartBlsSchedule();
+      if (mode === 'bilateral') scheduleRerender();
     }
     function updateBase() {
-      const v = parseFloat(els.base.value);
-      els.baseVal.textContent = Math.round(v) + ' Hz';
-      if (!playing || !audioCtx) return;
-      if (mode === 'binaural' && oscL && oscR) {
-        oscL.frequency.setTargetAtTime(v, audioCtx.currentTime, 0.05);
-        oscR.frequency.setTargetAtTime(v + parseFloat(els.beat.value), audioCtx.currentTime, 0.05);
-      } else if (mode === 'bilateral' && blsOsc) {
-        blsOsc.frequency.setTargetAtTime(v, audioCtx.currentTime, 0.05);
-      }
+      els.baseVal.textContent = Math.round(parseFloat(els.base.value)) + ' Hz';
+      scheduleRerender();
     }
     function updateVol() {
       const v = parseInt(els.vol.value, 10);
       els.volVal.textContent = v + '%';
-      if (!playing || !audioCtx) return;
-      if (mode === 'binaural' && outGain) outGain.gain.setTargetAtTime(volToGain(v), audioCtx.currentTime, 0.05);
-      // bilateral peak volume is read per-pulse by the scheduler
+      els.bgAudio.volume = volScale(v);
     }
     function updateDur() {
       els.durVal.textContent = els.dur.value + ' min';
@@ -487,10 +493,7 @@
       const b = e.target.closest('button'); if (!b) return;
       waveType = b.dataset.wave;
       [...els.waveSelect.children].forEach(c => c.classList.toggle('active', c === b));
-      if (playing) {
-        if (mode === 'binaural' && oscL && oscR) { oscL.type = oscR.type = waveType; }
-        if (mode === 'bilateral' && blsOsc) blsOsc.type = waveType;
-      }
+      scheduleRerender();
     });
 
     // ---- Mode switch ----
@@ -519,38 +522,34 @@
       els.playIcon.innerHTML = isPlaying ? '<rect x="6" y="6" width="12" height="12" rx="2"/>' : '<path d="M8 5v14l11-7z"/>';
     }
 
-    function play() {
-      audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-      if (audioCtx.state === 'suspended') audioCtx.resume();
-      mode === 'binaural' ? startBinaural() : startBilateral();
+    function halfPeriod() { return (parseInt(els.tone.value, 10) + parseInt(els.pause.value, 10)) / 1000; } // bilateral seconds per side (tone + pause)
 
+    // ---- Transport ----
+    function play() {
+      // Build and start the clip synchronously inside the tap so iOS keeps audio unlocked.
+      loadClip();
       playing = true;
       els.player.classList.add('playing');
       setPlayBtn(true);
       els.timerLabel.textContent = 'Time remaining';
       totalMs = parseInt(els.dur.value, 10) * 60 * 1000;
       endTime = performance.now() + totalMs;
+      acquireWakeLock();
+      setupMediaSession();
       tick(); tickTimer = setInterval(tick, 250);
       sessionTimer = setTimeout(stop, totalMs);
+      cancelAnimationFrame(rafId); visualLoop();
     }
 
     function stop() {
-      if (!playing && !audioCtx) return;
-      clearTimeout(sessionTimer); clearInterval(tickTimer); clearInterval(blsTimer);
+      if (!playing) return;
+      clearTimeout(sessionTimer); clearInterval(tickTimer); clearTimeout(rerenderTimer);
       if (rafId) cancelAnimationFrame(rafId);
-      if (audioCtx) {
-        const c = audioCtx;
-        try {
-          if (outGain) outGain.gain.setTargetAtTime(0, c.currentTime, 0.08);
-          if (blsEnv) blsEnv.gain.cancelScheduledValues(c.currentTime);
-          setTimeout(() => {
-            try { if (oscL) oscL.stop(); if (oscR) oscR.stop(); if (blsOsc) blsOsc.stop(); } catch (e) {}
-            try { c.close(); } catch (e) {}
-          }, 220);
-        } catch (e) { try { c.close(); } catch (_) {} }
-      }
-      playing = false; audioCtx = null;
-      oscL = oscR = blsOsc = blsEnv = blsPanner = analyser = outGain = null;
+      try { els.bgAudio.pause(); els.bgAudio.removeAttribute('src'); els.bgAudio.load(); } catch (e) {}
+      if (currentUrl) { URL.revokeObjectURL(currentUrl); currentUrl = null; }
+      releaseWakeLock();
+      if ('mediaSession' in navigator) navigator.mediaSession.playbackState = 'none';
+      playing = false;
       els.player.classList.remove('playing');
       setPlayBtn(false);
       els.timerLabel.textContent = 'Session length';
@@ -567,111 +566,161 @@
       if (remaining <= 0) stop();
     }
 
-    // ---- BINAURAL engine ----
-    function startBinaural() {
-      analyser = audioCtx.createAnalyser(); analyser.fftSize = 2048;
-      oscL = audioCtx.createOscillator(); oscR = audioCtx.createOscillator();
-      outGain = audioCtx.createGain();
-      const base = parseFloat(els.base.value), beat = parseFloat(els.beat.value);
-      oscL.type = oscR.type = waveType;
-      oscL.frequency.value = base; oscR.frequency.value = base + beat;
-      const merger = audioCtx.createChannelMerger(2);
-      oscL.connect(merger, 0, 0); oscR.connect(merger, 0, 1);
-      merger.connect(outGain); outGain.connect(analyser); analyser.connect(audioCtx.destination);
-      outGain.gain.setValueAtTime(0, audioCtx.currentTime);
-      outGain.gain.linearRampToValueAtTime(volToGain(parseInt(els.vol.value, 10)), audioCtx.currentTime + 0.4);
-      oscL.start(); oscR.start();
-      visualize();
-    }
-
-    function visualize() {
-      const buf = analyser.frequencyBinCount, data = new Uint8Array(buf);
-      const draw = () => {
-        rafId = requestAnimationFrame(draw);
-        analyser.getByteTimeDomainData(data);
-        const w = els.canvas.clientWidth, h = els.canvas.clientHeight;
-        ctx2d.clearRect(0, 0, w, h);
-        ctx2d.fillStyle = 'rgba(8, 12, 26, 0.28)'; ctx2d.fillRect(0, 0, w, h);
-        const g = ctx2d.createLinearGradient(0, 0, w, 0);
-        g.addColorStop(0, '#6ee7ff'); g.addColorStop(0.5, '#a78bfa'); g.addColorStop(1, '#34d399');
-        ctx2d.lineWidth = 2.5; ctx2d.strokeStyle = g; ctx2d.shadowBlur = 14; ctx2d.shadowColor = 'rgba(110, 231, 255, 0.55)';
-        ctx2d.beginPath();
-        const slice = w / buf; let x = 0;
-        for (let i = 0; i < buf; i++) { const v = (data[i] - 128) / 128; const y = h / 2 + v * (h / 2 - 6); i === 0 ? ctx2d.moveTo(x, y) : ctx2d.lineTo(x, y); x += slice; }
-        ctx2d.stroke(); ctx2d.shadowBlur = 0;
-      };
-      draw();
-    }
-    function clearCanvas() { ctx2d.clearRect(0, 0, els.canvas.clientWidth, els.canvas.clientHeight); }
-
-    // ---- BILATERAL (EMDR) engine ----
-    // One carrier oscillator, gated by an envelope and hard-panned fully L or R per beat.
-    function startBilateral() {
-      blsOsc = audioCtx.createOscillator();
-      blsEnv = audioCtx.createGain();
-      blsPanner = audioCtx.createStereoPanner();
-      outGain = audioCtx.createGain(); outGain.gain.value = 1; // volume applied per-pulse peak
-      blsOsc.type = waveType;
-      blsOsc.frequency.value = parseFloat(els.base.value);
-      blsEnv.gain.value = 0;
-      blsOsc.connect(blsEnv); blsEnv.connect(blsPanner); blsPanner.connect(outGain); outGain.connect(audioCtx.destination);
-      blsOsc.start();
-      blsT0 = audioCtx.currentTime + 0.1; blsK = 0;
-      blsTimer = setInterval(scheduleBls, 25);
-      animateOrb();
-    }
-
-    function halfPeriod() { return (parseInt(els.tone.value, 10) + parseInt(els.pause.value, 10)) / 1000; } // seconds per side (tone + pause)
-
-    function restartBlsSchedule() {
-      if (!audioCtx || !blsEnv) return;
-      const now = audioCtx.currentTime;
-      blsEnv.gain.cancelScheduledValues(now);
-      blsEnv.gain.setValueAtTime(0, now);
-      blsPanner.pan.cancelScheduledValues(now);
-      blsT0 = now + 0.06; blsK = 0;
-    }
-
-    function scheduleBls() {
-      if (!audioCtx) return;
-      const now = audioCtx.currentTime, half = halfPeriod();
-      const toneS = parseInt(els.tone.value, 10) / 1000;
-      const peak = volToGain(parseInt(els.vol.value, 10));
-      const atk = Math.min(0.015, toneS * 0.4);
-      const rel = Math.min(0.05, toneS * 0.4);
-      while (blsT0 + blsK * half < now + 0.2) {
-        const t = blsT0 + blsK * half;
-        if (t >= now - 0.02) {
-          const relStart = Math.max(t + atk, t + toneS - rel); // ramp down so tone lasts ~toneS
-          blsPanner.pan.setValueAtTime(blsK % 2 === 0 ? -1 : 1, t); // even→Left, odd→Right
-          blsEnv.gain.setValueAtTime(0.0001, t);
-          blsEnv.gain.linearRampToValueAtTime(peak, t + atk);
-          blsEnv.gain.setValueAtTime(peak, relStart);
-          blsEnv.gain.linearRampToValueAtTime(0.0001, relStart + rel);
-          // silence (pause) until the next beat at t + half
-        }
-        blsK++;
+    // ---- Clip rendering: synthesize a seamless looping WAV, play via <audio> ----
+    const SR = 44100, PEAK = 0.9;
+    function waveSample(type, phase) { // phase in cycles
+      const x = phase - Math.floor(phase);
+      switch (type) {
+        case 'square':   return x < 0.5 ? 1 : -1;
+        case 'sawtooth': return 2 * x - 1;
+        case 'triangle': return 1 - 4 * Math.abs(x - 0.5);
+        default:         return Math.sin(2 * Math.PI * x); // sine
       }
     }
 
-    function animateOrb() {
-      const L = 10, R = 90, TWO_PI = Math.PI * 2; // % positions
-      const step = () => {
-        rafId = requestAnimationFrame(step);
-        if (!audioCtx) return;
-        // Continuous pendulum: the orb never stops. It eases through each ear
-        // (slowest there, fastest at centre) and the tone fires exactly as it
-        // arrives — one L→R→L cycle spans two beats (2 × half-period).
-        const period = 2 * halfPeriod();
-        const elapsed = audioCtx.currentTime - blsT0;
-        const ph = elapsed <= 0 ? 0 : (elapsed % period) / period;   // 0..1
-        const c = Math.cos(TWO_PI * ph);          // +1 at left beat, -1 at right beat
-        const u = 0.5 - 0.5 * c;                   // 0 → left, 1 → right (smooth)
-        els.orb.style.left = (L + (R - L) * u) + '%';
-        els.orb.style.transform = 'scale(' + (1 + 0.1 * c * c) + ')'; // gentle swell at each ear
-      };
-      step();
+    // Returns {left:Float32Array, right:Float32Array} for one seamless loop.
+    function renderLoopPCM() {
+      if (mode === 'binaural') {
+        // 2.0 s loops seamlessly: carrier is integer Hz and beat a multiple of 0.5 Hz,
+        // so both channels complete a whole number of cycles in 2 seconds.
+        const dur = 2.0, n = Math.round(SR * dur);
+        const base = parseFloat(els.base.value), beat = parseFloat(els.beat.value);
+        const L = new Float32Array(n), R = new Float32Array(n);
+        for (let i = 0; i < n; i++) {
+          const t = i / SR;
+          L[i] = PEAK * waveSample(waveType, base * t);
+          R[i] = PEAK * waveSample(waveType, (base + beat) * t);
+        }
+        return { left: L, right: R };
+      }
+      // bilateral: one full L→R cycle; silence at the loop boundary ⇒ seamless.
+      const tone = parseInt(els.tone.value, 10) / 1000;
+      const pause = parseInt(els.pause.value, 10) / 1000;
+      const half = tone + pause, dur = 2 * half, n = Math.max(1, Math.round(SR * dur));
+      const base = parseFloat(els.base.value);
+      const atk = Math.min(0.015, tone * 0.4), rel = Math.min(0.05, tone * 0.4);
+      const L = new Float32Array(n), R = new Float32Array(n);
+      for (let i = 0; i < n; i++) {
+        const t = i / SR;
+        const k = t < half ? 0 : 1;      // 0 → left beat, 1 → right beat
+        const local = t - k * half;
+        let env = 0;
+        if (local < tone) {
+          if (local < atk) env = local / atk;
+          else if (local > tone - rel) env = Math.max(0, (tone - local) / rel);
+          else env = 1;
+        }
+        const s = PEAK * env * waveSample(waveType, base * t);
+        if (k === 0) L[i] = s; else R[i] = s;
+      }
+      return { left: L, right: R };
     }
+
+    function pcmToWavBlob(left, right) {
+      const n = left.length, blockAlign = 4, dataLen = n * blockAlign;
+      const dv = new DataView(new ArrayBuffer(44 + dataLen));
+      let p = 0;
+      const str = s => { for (let i = 0; i < s.length; i++) dv.setUint8(p++, s.charCodeAt(i)); };
+      const u32 = v => { dv.setUint32(p, v, true); p += 4; };
+      const u16 = v => { dv.setUint16(p, v, true); p += 2; };
+      str('RIFF'); u32(36 + dataLen); str('WAVE'); str('fmt '); u32(16); u16(1); u16(2); u32(SR); u32(SR * blockAlign); u16(blockAlign); u16(16); str('data'); u32(dataLen);
+      for (let i = 0; i < n; i++) {
+        let l = clamp(left[i], -1, 1), r = clamp(right[i], -1, 1);
+        dv.setInt16(p, l < 0 ? l * 0x8000 : l * 0x7FFF, true); p += 2;
+        dv.setInt16(p, r < 0 ? r * 0x8000 : r * 0x7FFF, true); p += 2;
+      }
+      return new Blob([dv.buffer], { type: 'audio/wav' });
+    }
+
+    function loadClip() {
+      const { left, right } = renderLoopPCM();
+      const url = URL.createObjectURL(pcmToWavBlob(left, right));
+      const old = currentUrl; currentUrl = url;
+      const wasPlaying = !els.bgAudio.paused;
+      els.bgAudio.src = url;
+      els.bgAudio.loop = true;
+      els.bgAudio.volume = volScale(parseInt(els.vol.value, 10));
+      const pr = els.bgAudio.play();
+      if (pr && pr.catch) pr.catch(() => {});
+      if (old) setTimeout(() => URL.revokeObjectURL(old), 300);
+      void wasPlaying;
+    }
+
+    // ---- Screen Wake Lock (prevents auto-sleep while the app is open) ----
+    async function acquireWakeLock() {
+      try {
+        if ('wakeLock' in navigator) {
+          wakeLock = await navigator.wakeLock.request('screen');
+          wakeLock.addEventListener('release', () => { wakeLock = null; });
+        }
+      } catch (e) { /* denied or unsupported — audio still loops via <audio> */ }
+    }
+    function releaseWakeLock() { try { if (wakeLock) wakeLock.release(); } catch (e) {} wakeLock = null; }
+
+    // ---- MediaSession: lock-screen controls + keeps the OS treating us as media ----
+    function setupMediaSession() {
+      if (!('mediaSession' in navigator)) return;
+      try {
+        navigator.mediaSession.metadata = new MediaMetadata({
+          title: 'Neurowave Synth',
+          artist: mode === 'binaural' ? 'Binaural beats' : 'Bilateral (EMDR)',
+          album: 'Neural soundscape',
+        });
+        navigator.mediaSession.setActionHandler('play',  () => { if (!playing) play(); else els.bgAudio.play().catch(() => {}); });
+        navigator.mediaSession.setActionHandler('pause', () => stop());
+        navigator.mediaSession.setActionHandler('stop',  () => stop());
+        navigator.mediaSession.playbackState = 'playing';
+      } catch (e) {}
+    }
+
+    // Re-acquire the wake lock and re-sync when returning to the foreground.
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible' && playing) {
+        acquireWakeLock();
+        if (els.bgAudio.paused) els.bgAudio.play().catch(() => {});
+        if (performance.now() >= endTime) stop(); else tick();
+      }
+    });
+
+    // ---- Visualization (foreground only; audio is independent of this) ----
+    function visualLoop() {
+      rafId = requestAnimationFrame(visualLoop);
+      if (!playing) return;
+      if (mode === 'binaural') drawBinaural();
+      else updateOrb();
+    }
+
+    function drawBinaural() {
+      const w = els.canvas.clientWidth, h = els.canvas.clientHeight;
+      const base = parseFloat(els.base.value), beat = parseFloat(els.beat.value);
+      const t = performance.now() / 1000, amp = h / 2 - 8;
+      ctx2d.clearRect(0, 0, w, h);
+      const g = ctx2d.createLinearGradient(0, 0, w, 0);
+      g.addColorStop(0, '#6ee7ff'); g.addColorStop(0.5, '#a78bfa'); g.addColorStop(1, '#34d399');
+      ctx2d.lineWidth = 2.5; ctx2d.strokeStyle = g; ctx2d.shadowBlur = 14; ctx2d.shadowColor = 'rgba(110, 231, 255, 0.55)';
+      ctx2d.beginPath();
+      for (let x = 0; x <= w; x += 2) {
+        const u = x / w;
+        const carrier = Math.sin((u * 11 - t * 1.6) * Math.PI * 2);
+        const env = 0.55 + 0.45 * Math.sin((u * 2 - t * (beat / 7)) * Math.PI * 2); // slow beat swell
+        const y = h / 2 + carrier * amp * env;
+        x === 0 ? ctx2d.moveTo(x, y) : ctx2d.lineTo(x, y);
+      }
+      ctx2d.stroke(); ctx2d.shadowBlur = 0;
+    }
+
+    function updateOrb() {
+      // Drive the pendulum from the actual <audio> playback position so the orb
+      // stays locked to the sound (and to each loop). One L→R→L cycle = clip length.
+      const period = 2 * halfPeriod();
+      const ph = period > 0 ? ((els.bgAudio.currentTime % period) / period) : 0;
+      const c = Math.cos(2 * Math.PI * ph);  // +1 at left beat, -1 at right beat
+      const u = 0.5 - 0.5 * c;               // 0 → left, 1 → right (smooth)
+      els.orb.style.left = (10 + 80 * u) + '%';
+      els.orb.style.transform = 'scale(' + (1 + 0.1 * c * c) + ')';
+    }
+
+    function clearCanvas() { ctx2d.clearRect(0, 0, els.canvas.clientWidth, els.canvas.clientHeight); }
 
     // ---- Canvas sizing ----
     function resizeCanvas() {
