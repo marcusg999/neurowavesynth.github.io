@@ -273,8 +273,12 @@
           <span id="playLabel">Play</span>
         </button>
       </div>
-      <p class="bg-hint" id="bgHint">Keeps playing until you tap Stop — the screen is kept awake so it won't cut out.</p>
+      <p class="bg-hint" id="bgHint">Keeps playing with the screen off or locked — tap Stop to end.</p>
     </section>
+
+    <!-- The gapless Web Audio stream plays through this element so playback
+         continues when the screen is off or the phone is locked. -->
+    <audio id="bgAudio" playsinline preload="auto" style="display:none"></audio>
 
     <!-- Brainwave presets (binaural only) -->
     <section class="card only-binaural" aria-label="Brainwave presets">
@@ -364,10 +368,12 @@
     let waveType = 'sine';
     let mode = 'binaural';
     // Audio loops gaplessly in Web Audio (AudioBufferSourceNode.loop) — HTML <audio>
-    // can't loop without a seam. A GainNode carries volume + the session fade-in
-    // (works on every platform, iOS included). Wake Lock keeps the device awake so
-    // the context keeps running while the app is open.
-    let audioCtx = null, srcNode = null, gainNode = null, loopStart = 0;
+    // can't loop without a seam. The gain output is routed through a
+    // MediaStreamAudioDestinationNode into an <audio> element, so the OS treats it
+    // as media playback and keeps it going when the screen is off / phone locked.
+    // (Falls back to direct speaker output if that path can't start, so it never
+    // goes silent.) A GainNode carries volume + the session fade-in.
+    let audioCtx = null, srcNode = null, gainNode = null, streamDest = null, loopStart = 0;
     let wakeLock = null;         // Screen Wake Lock sentinel
     let rerenderTimer = null;    // debounce for mid-session parameter changes
     const FADE_S = 4;            // session-start volume fade-in (seconds)
@@ -381,7 +387,7 @@
       baseVal: $('baseFrequencyValue'), beatVal: $('binauralBeatValue'), toneVal: $('toneValue'), pauseVal: $('pauseValue'),
       durVal: $('durationValue'), volVal: $('volumeValue'),
       presets: $('presets'), paceChips: $('paceChips'), waveSelect: $('waveform-select'), modeswitch: $('modeswitch'),
-      // (no media element — playback is pure Web Audio, looped gaplessly)
+      bgAudio: $('bgAudio'), // media element the gapless stream plays through (background/lock-screen)
     };
     const ctx2d = els.canvas.getContext('2d');
 
@@ -535,8 +541,8 @@
       // Create the graph synchronously inside the tap so iOS unlocks audio.
       audioCtx = new (window.AudioContext || window.webkitAudioContext)();
       gainNode = audioCtx.createGain();
-      gainNode.connect(audioCtx.destination);
-      startSource(buildBuffer());   // gapless looping source
+      routeOutput();                // gain → media element (background) or speaker (fallback)
+      startSource(buildBuffer());   // gapless looping source → gain
       startFadeIn();                // ramp gain 0 → target
       if (audioCtx.state === 'suspended') audioCtx.resume();
 
@@ -565,7 +571,8 @@
         } catch (e) {}
         setTimeout(() => { try { if (s) s.stop(); } catch (e) {} try { c.close(); } catch (e) {} }, 220);
       }
-      playing = false; audioCtx = null; srcNode = null; gainNode = null;
+      try { els.bgAudio.pause(); els.bgAudio.srcObject = null; } catch (e) {}
+      playing = false; audioCtx = null; srcNode = null; gainNode = null; streamDest = null;
       releaseWakeLock();
       if ('mediaSession' in navigator) navigator.mediaSession.playbackState = 'none';
       els.player.classList.remove('playing');
@@ -660,6 +667,24 @@
       startSource(buildBuffer());
     }
 
+    // ---- Output routing: prefer a media element (survives screen-off / lock) ----
+    function routeOutput() {
+      try {
+        streamDest = audioCtx.createMediaStreamDestination();
+        gainNode.connect(streamDest);
+        els.bgAudio.srcObject = streamDest.stream;
+        els.bgAudio.muted = false;
+        els.bgAudio.volume = 1;      // level is controlled by the GainNode
+        const pr = els.bgAudio.play();
+        if (pr && pr.catch) pr.catch(directOutput); // element refused → speaker fallback
+      } catch (e) { directOutput(); }
+    }
+    // Fallback: route straight to the speakers (audible everywhere, but the OS may
+    // suspend it when the tab is backgrounded).
+    function directOutput() {
+      try { if (gainNode && audioCtx) gainNode.connect(audioCtx.destination); } catch (e) {}
+    }
+
     // ---- Session-start fade-in: GainNode ramp 0 → target over FADE_S ----
     function startFadeIn() {
       if (!gainNode || !audioCtx) return;
@@ -690,7 +715,7 @@
           artist: mode === 'binaural' ? 'Binaural beats' : 'Bilateral (EMDR)',
           album: 'Neural soundscape',
         });
-        navigator.mediaSession.setActionHandler('play',  () => { if (!playing) play(); else if (audioCtx) audioCtx.resume(); });
+        navigator.mediaSession.setActionHandler('play',  () => { if (!playing) play(); else { if (audioCtx) audioCtx.resume(); els.bgAudio.play().catch(() => {}); } });
         navigator.mediaSession.setActionHandler('pause', () => stop());
         navigator.mediaSession.setActionHandler('stop',  () => stop());
         navigator.mediaSession.playbackState = 'playing';
@@ -702,6 +727,7 @@
       if (document.visibilityState === 'visible' && playing) {
         acquireWakeLock();
         if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+        if (els.bgAudio && els.bgAudio.paused) els.bgAudio.play().catch(() => {});
         if (performance.now() >= endTime) stop(); else tick();
       }
     });
