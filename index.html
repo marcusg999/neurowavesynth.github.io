@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<title>Neurowave Synth · Binaural &amp; Bilateral (EMDR) Soundscapes</title>
+<title>Neurowave Synth · Binaural, Bilateral &amp; Hemispheric Sync</title>
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <meta name="theme-color" content="#0b1020">
 <meta name="description" content="Craft binaural beats and bilateral (audio-EMDR) soundscapes for focus, calm, and processing — right in your browser.">
@@ -48,8 +48,11 @@
   .app { width: 100%; max-width: 460px; display: flex; flex-direction: column; gap: 18px; }
 
   /* mode visibility */
-  .app.mode-binaural .only-bilateral { display: none !important; }
-  .app.mode-bilateral .only-binaural { display: none !important; }
+  .app:not(.mode-binaural) .only-binaural,
+  .app:not(.mode-bilateral) .only-bilateral,
+  .app:not(.mode-hemi) .only-hemi,
+  .app.mode-hemi .not-hemi,
+  .app.mode-bilateral .not-bilateral { display: none !important; }
 
   /* ---------- Header ---------- */
   .brand { display: flex; align-items: center; gap: 12px; padding: 4px 2px; }
@@ -64,17 +67,18 @@
 
   /* ---------- Mode switch ---------- */
   .modeswitch {
-    display: grid; grid-template-columns: 1fr 1fr; gap: 6px;
+    display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px;
     background: rgba(10, 15, 32, 0.5); border: 1px solid var(--border);
     border-radius: 14px; padding: 6px;
   }
   .modeswitch button {
-    font-family: 'Space Grotesk', sans-serif; font-weight: 600; font-size: 0.9rem;
+    font-family: 'Space Grotesk', sans-serif; font-weight: 600;
     color: var(--text-dim); background: transparent; border: none; border-radius: 10px;
-    padding: 12px 6px; cursor: pointer; transition: all 0.2s ease;
-    display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+    padding: 9px 4px; cursor: pointer; transition: all 0.2s ease;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px;
   }
-  .modeswitch button svg { width: 17px; height: 17px; }
+  .modeswitch .m { font-size: 0.88rem; line-height: 1.2; }
+  .modeswitch .s { font-family: 'Inter', sans-serif; font-size: 0.66rem; font-weight: 500; opacity: 0.75; letter-spacing: 0.3px; }
   .modeswitch button.active {
     color: #06121f; background: linear-gradient(135deg, var(--accent), var(--accent-2));
     box-shadow: 0 6px 18px rgba(110, 231, 255, 0.25);
@@ -183,6 +187,33 @@
   .segmented { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; background: rgba(10, 15, 32, 0.4); border: 1px solid var(--border); border-radius: 12px; padding: 5px; }
   .segmented button { font-family: 'Inter', sans-serif; font-size: 0.8rem; font-weight: 600; color: var(--text-dim); background: transparent; border: none; border-radius: 8px; padding: 10px 4px; cursor: pointer; transition: all 0.18s ease; }
   .segmented button.active { color: #06121f; background: linear-gradient(135deg, var(--accent), var(--accent-2)); box-shadow: 0 4px 14px rgba(110, 231, 255, 0.25); }
+  .segmented.two { grid-template-columns: 1fr 1fr; }
+
+  /* Ear assignment (binaural) */
+  .earmap { display: grid; grid-template-columns: 1fr auto 1fr; gap: 10px; align-items: center; }
+  .ear { background: rgba(10, 15, 32, 0.4); border: 1px solid var(--border); border-radius: 12px; padding: 9px 12px 10px; transition: border-color 0.18s; min-width: 0; }
+  .ear:focus-within { border-color: var(--border-bright); }
+  .ear .lbl { font-size: 0.66rem; font-weight: 600; letter-spacing: 1.2px; text-transform: uppercase; color: var(--text-faint); margin-bottom: 3px; white-space: nowrap; }
+  .ear .hi { color: var(--accent); letter-spacing: 0.6px; margin-left: 4px; }
+  .ear .inp { display: flex; align-items: baseline; gap: 4px; }
+  .ear input {
+    width: 100%; min-width: 0; background: transparent; border: none; outline: none; padding: 0; margin: 0;
+    color: var(--text); font-family: 'Space Grotesk', sans-serif; font-size: 1.25rem; font-weight: 600;
+    font-variant-numeric: tabular-nums; -moz-appearance: textfield; appearance: textfield;
+  }
+  .ear input::-webkit-outer-spin-button, .ear input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+  .ear .unit { font-size: 0.78rem; color: var(--text-faint); }
+  .swap {
+    width: 42px; height: 42px; border-radius: 12px; border: 1px solid rgba(110, 231, 255, 0.25);
+    background: rgba(110, 231, 255, 0.08); color: var(--accent); display: grid; place-items: center;
+    cursor: pointer; transition: transform 0.25s ease, background 0.2s;
+  }
+  .swap:hover { background: rgba(110, 231, 255, 0.14); }
+  .swap:active { transform: rotate(180deg); }
+  .swap svg { width: 18px; height: 18px; }
+  .ear-note { font-size: 0.72rem; color: #fbbf24; margin: 8px 2px 0; min-height: 0; }
+  .ear-note:empty { display: none; }
+  .card-sub { font-size: 0.78rem; color: var(--text-dim); margin: 0 2px 12px; line-height: 1.45; }
 
   /* chips (pace + brainwave presets share base) */
   .chips { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
@@ -202,7 +233,7 @@
   .preset.active { border-color: transparent; background: linear-gradient(135deg, rgba(110, 231, 255, 0.16), rgba(167, 139, 250, 0.16)); box-shadow: inset 0 0 0 1px var(--border-bright), 0 8px 22px rgba(0,0,0,0.25); }
   .preset .swatch { width: 40px; height: 40px; border-radius: 11px; flex: none; display: grid; place-items: center; font-family: 'Space Grotesk', sans-serif; font-weight: 700; font-size: 0.95rem; color: #06121f; }
   .preset .meta { flex: 1; min-width: 0; }
-  .preset .meta .t { font-size: 0.92rem; font-weight: 600; display: flex; align-items: center; gap: 8px; }
+  .preset .meta .t { font-size: 0.92rem; font-weight: 600; display: flex; align-items: center; flex-wrap: wrap; column-gap: 8px; }
   .preset .meta .t .hz { font-size: 0.72rem; font-weight: 500; color: var(--text-faint); white-space: nowrap; }
   .preset .meta .d { font-size: 0.78rem; color: var(--text-dim); margin-top: 2px; }
   .preset .check { width: 20px; height: 20px; opacity: 0; color: var(--accent); flex: none; transition: opacity 0.18s; }
@@ -219,7 +250,7 @@
   .safety svg { width: 18px; height: 18px; flex: none; color: #fbbf24; margin-top: 1px; }
   .safety b { color: var(--text); font-weight: 600; }
 
-  @media (max-width: 380px) { .timer { font-size: 1.6rem; } .segmented button { font-size: 0.72rem; } }
+  @media (max-width: 380px) { .timer { font-size: 1.6rem; } .segmented button { font-size: 0.72rem; } .modeswitch .m { font-size: 0.78rem; } .ear input { font-size: 1.1rem; } }
   @media (prefers-reduced-motion: reduce) { *:not(.orb) { animation: none !important; } }
 </style>
 </head>
@@ -232,26 +263,27 @@
       </div>
       <div>
         <h1>Neurowave Synth</h1>
-        <p>Binaural &amp; bilateral soundscapes for focus, calm &amp; processing</p>
+        <p>Binaural, bilateral &amp; hemispheric soundscapes for focus, calm &amp; processing</p>
       </div>
     </header>
 
     <!-- Mode switch -->
     <div class="modeswitch" id="modeswitch" role="tablist" aria-label="Sound mode">
       <button data-mode="binaural" class="active" role="tab" aria-selected="true">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h3l2-6 4 12 3-9 2 3h4"/></svg>
-        Binaural Beats
+        <span class="m">Binaural</span><span class="s">Beats</span>
       </button>
       <button data-mode="bilateral" role="tab" aria-selected="false">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 12H3m0 0 3-3m-3 3 3 3m5-3h5m0 0-3-3m3 3-3 3"/></svg>
-        Bilateral (EMDR)
+        <span class="m">Bilateral</span><span class="s">EMDR</span>
+      </button>
+      <button data-mode="hemi" role="tab" aria-selected="false">
+        <span class="m">Hemispheric</span><span class="s">Sync</span>
       </button>
     </div>
 
     <!-- Player -->
     <section class="card player" id="player" aria-label="Player">
       <div class="viz-wrap">
-        <canvas id="waveform" class="only-binaural"></canvas>
+        <canvas id="waveform" class="not-bilateral"></canvas>
         <div class="orb-stage only-bilateral" aria-hidden="true">
           <div class="orb-track"></div>
           <span class="orb-lr l">L</span><span class="orb-lr r">R</span>
@@ -273,8 +305,12 @@
           <span id="playLabel">Play</span>
         </button>
       </div>
-      <p class="bg-hint" id="bgHint">Keeps playing until you tap Stop — the screen is kept awake so it won't cut out.</p>
+      <p class="bg-hint" id="bgHint">Keeps playing with the screen off or locked — tap Stop to end.</p>
     </section>
+
+    <!-- The gapless Web Audio stream plays through this element so playback
+         continues when the screen is off or the phone is locked. -->
+    <audio id="bgAudio" playsinline preload="auto" style="display:none"></audio>
 
     <!-- Brainwave presets (binaural only) -->
     <section class="card only-binaural" aria-label="Brainwave presets">
@@ -288,9 +324,32 @@
       <div class="chips" id="paceChips" role="group"></div>
     </section>
 
+    <!-- Hemispheric Sync journeys (hemi only) -->
+    <section class="card only-hemi" aria-label="Hemispheric Sync journeys">
+      <p class="section-title" style="margin-bottom:6px">Journeys</p>
+      <p class="card-sub">Three layered binaural tone pairs over a pink-noise bed. The beat frequencies glide slowly through the session to guide you from one brainwave state to another.</p>
+      <div class="presets" id="journeys" role="group"></div>
+    </section>
+
     <!-- Sound design -->
     <section class="card controls" aria-label="Sound controls">
       <p class="section-title" style="margin:-2px 0 -4px 2px">Sound design</p>
+
+      <!-- Hemispheric: pink-noise bed -->
+      <div class="field only-hemi">
+        <label for="noiseLevel"><span class="name">Pink-noise bed</span><span class="val" id="noiseValue">35%</span></label>
+        <div class="hint">Soft noise under the tones — masks distractions and smooths the beats</div>
+        <input type="range" id="noiseLevel" min="0" max="100" value="35" step="1">
+      </div>
+
+      <!-- Hemispheric: noise motion -->
+      <div class="field only-hemi">
+        <label><span class="name">Noise motion</span></label>
+        <div class="segmented two" id="surfSelect" role="group" aria-label="Noise motion">
+          <button data-surf="on" class="active">Ocean surf</button>
+          <button data-surf="off">Steady</button>
+        </div>
+      </div>
 
       <!-- Binaural: beat frequency -->
       <div class="field only-binaural">
@@ -312,9 +371,29 @@
         <input type="range" id="pauseMs" min="0" max="1500" value="350" step="10">
       </div>
 
-      <div class="field">
+      <div class="field not-hemi">
         <label for="baseFrequency"><span class="name">Carrier tone</span><span class="val" id="baseFrequencyValue">200 Hz</span></label>
-        <input type="range" id="baseFrequency" min="60" max="500" value="200" step="1">
+        <input type="range" id="baseFrequency" min="60" max="500" value="200" step="0.5">
+      </div>
+
+      <!-- Binaural: which tone goes in which ear -->
+      <div class="field only-binaural">
+        <label><span class="name">Ear assignment</span><span class="val" id="earBeat">Beat 10.0 Hz</span></label>
+        <div class="hint">Type the exact tone for each ear — the difference between them is the beat</div>
+        <div class="earmap">
+          <div class="ear">
+            <div class="lbl">Left ear<span class="hi" id="earHiL" hidden>· higher</span></div>
+            <div class="inp"><input type="number" id="earL" inputmode="decimal" step="0.5" min="60" max="540" aria-label="Left ear frequency in hertz"><span class="unit">Hz</span></div>
+          </div>
+          <button class="swap" id="swapEars" type="button" aria-label="Swap left and right tones" title="Swap ears">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 7h13m0 0-4-4m4 4-4 4M17 17H4m0 0 4-4m-4 4 4 4"/></svg>
+          </button>
+          <div class="ear">
+            <div class="lbl">Right ear<span class="hi" id="earHiR">· higher</span></div>
+            <div class="inp"><input type="number" id="earR" inputmode="decimal" step="0.5" min="60" max="540" aria-label="Right ear frequency in hertz"><span class="unit">Hz</span></div>
+          </div>
+        </div>
+        <div class="ear-note" id="earNote" aria-live="polite"></div>
       </div>
 
       <div class="field">
@@ -327,7 +406,7 @@
         <input type="range" id="duration" min="1" max="60" value="15" step="1">
       </div>
 
-      <div class="field">
+      <div class="field not-hemi">
         <label><span class="name">Waveform</span></label>
         <div class="segmented" id="waveform-select" role="group" aria-label="Waveform">
           <button data-wave="sine" class="active">Sine</button>
@@ -342,6 +421,11 @@
     <p class="note only-binaural">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 14v-2a9 9 0 0 1 18 0v2"/><rect x="2" y="14" width="5" height="7" rx="1.5"/><rect x="17" y="14" width="5" height="7" rx="1.5"/></svg>
       Use headphones for the full binaural effect. Keep your device off silent.
+    </p>
+
+    <p class="note only-hemi">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 14v-2a9 9 0 0 1 18 0v2"/><rect x="2" y="14" width="5" height="7" rx="1.5"/><rect x="17" y="14" width="5" height="7" rx="1.5"/></svg>
+      Headphones required. Inspired by hemispheric-synchronization research such as the Monroe Institute's; not affiliated with or endorsed by it. Don't listen while driving.
     </p>
 
     <div class="safety only-bilateral">
@@ -364,13 +448,18 @@
     let waveType = 'sine';
     let mode = 'binaural';
     // Audio loops gaplessly in Web Audio (AudioBufferSourceNode.loop) — HTML <audio>
-    // can't loop without a seam. A GainNode carries volume + the session fade-in
-    // (works on every platform, iOS included). Wake Lock keeps the device awake so
-    // the context keeps running while the app is open.
-    let audioCtx = null, srcNode = null, gainNode = null, loopStart = 0;
+    // can't loop without a seam. The gain output is routed through a
+    // MediaStreamAudioDestinationNode into an <audio> element, so the OS treats it
+    // as media playback and keeps it going when the screen is off / phone locked.
+    // (Falls back to direct speaker output if that path can't start, so it never
+    // goes silent.) A GainNode carries volume + the session fade-in.
+    let audioCtx = null, srcNode = null, gainNode = null, streamDest = null, loopStart = 0;
     let wakeLock = null;         // Screen Wake Lock sentinel
     let rerenderTimer = null;    // debounce for mid-session parameter changes
     const FADE_S = 4;            // session-start volume fade-in (seconds)
+    let higherEar = 'right';     // binaural: which ear gets the higher tone
+    // Hemispheric Sync graph (oscillator layers + pink-noise bed)
+    let hemiNodes = [], noiseGain = null, surfDepth = null, surfOn = true;
 
     const $ = id => document.getElementById(id);
     const els = {
@@ -381,7 +470,10 @@
       baseVal: $('baseFrequencyValue'), beatVal: $('binauralBeatValue'), toneVal: $('toneValue'), pauseVal: $('pauseValue'),
       durVal: $('durationValue'), volVal: $('volumeValue'),
       presets: $('presets'), paceChips: $('paceChips'), waveSelect: $('waveform-select'), modeswitch: $('modeswitch'),
-      // (no media element — playback is pure Web Audio, looped gaplessly)
+      bgAudio: $('bgAudio'), // media element the gapless stream plays through (background/lock-screen)
+      earL: $('earL'), earR: $('earR'), swapEars: $('swapEars'), earBeat: $('earBeat'),
+      earHiL: $('earHiL'), earHiR: $('earHiR'), earNote: $('earNote'),
+      journeys: $('journeys'), noise: $('noiseLevel'), noiseVal: $('noiseValue'), surfSelect: $('surfSelect'),
     };
     const ctx2d = els.canvas.getContext('2d');
 
@@ -425,6 +517,49 @@
         </button>`).join('');
     }
 
+    // ---- Hemispheric Sync journeys ----
+    // Each journey stacks three binaural tone pairs (carrier c, beat gliding b0 → b1,
+    // layer gain g). The beats glide over the first `ramp` fraction of the session,
+    // then hold. Layer 0 is the lead layer shown in the UI.
+    const JOURNEYS = [
+      { key: 'unwind', name: 'Unwind',        c: '#6ee7ff', ramp: 0.6,  desc: 'Ease out of a busy mind into calm, relaxed alertness',
+        layers: [{ c: 200, b0: 12, b1: 9,   g: 0.28 }, { c: 300, b0: 10, b1: 8,   g: 0.18 }, { c: 120, b0: 6,  b1: 5,   g: 0.12 }] },
+      { key: 'deep',   name: 'Deep Meditation', c: '#a78bfa', ramp: 0.7, desc: 'Descend from alpha into steady, spacious theta',
+        layers: [{ c: 150, b0: 10, b1: 5,   g: 0.28 }, { c: 250, b0: 8,  b1: 4.5, g: 0.18 }, { c: 100, b0: 4,  b1: 3,   g: 0.12 }] },
+      { key: 'lucid',  name: 'Lucid Rest',    c: '#818cf8', ramp: 0.65, desc: 'Body deeply at rest while the mind stays clear',
+        layers: [{ c: 100, b0: 8,  b1: 4,   g: 0.28 }, { c: 200, b0: 4,  b1: 2.5, g: 0.18 }, { c: 300, b0: 12, b1: 10,  g: 0.10 }] },
+      { key: 'sleep',  name: 'Sleep Descent', c: '#c084fc', ramp: 0.85, desc: 'A slow slide from theta down into deep delta',
+        layers: [{ c: 120, b0: 7,  b1: 2,   g: 0.28 }, { c: 180, b0: 5,  b1: 1.5, g: 0.18 }, { c: 90,  b0: 3,  b1: 1,   g: 0.12 }] },
+      { key: 'focus',  name: 'Clear Focus',   c: '#34d399', ramp: 0.5,  desc: 'Lift into alert, sustained beta concentration',
+        layers: [{ c: 220, b0: 10, b1: 15,  g: 0.26 }, { c: 330, b0: 12, b1: 18,  g: 0.16 }, { c: 160, b0: 10, b1: 10,  g: 0.12 }] },
+      { key: 'return', name: 'Return & Energize', c: '#fbbf24', ramp: 0.8, desc: 'Surface gently from deep states into wakeful energy',
+        layers: [{ c: 200, b0: 4,  b1: 12,  g: 0.28 }, { c: 300, b0: 5,  b1: 14,  g: 0.18 }, { c: 150, b0: 3,  b1: 10,  g: 0.12 }] },
+    ];
+    let activeJourney = 'deep';
+    const journey = () => JOURNEYS.find(j => j.key === activeJourney) || JOURNEYS[0];
+    const fmtB = v => (v % 1 ? v.toFixed(1) : String(v));
+    function renderJourneys() {
+      els.journeys.innerHTML = JOURNEYS.map(j => `
+        <button class="preset ${j.key===activeJourney?'active':''}" data-key="${j.key}" aria-pressed="${j.key===activeJourney}">
+          <span class="swatch" style="background:linear-gradient(135deg, ${j.c}, ${shade(j.c)})">${j.name[0]}</span>
+          <span class="meta"><span class="t">${j.name} <span class="hz">${fmtB(j.layers[0].b0)} → ${fmtB(j.layers[0].b1)} Hz</span></span><span class="d">${j.desc}</span></span>
+          <svg class="check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>
+        </button>`).join('');
+    }
+    // Session timing helpers (seconds)
+    const sessionSecs = () => playing ? totalMs / 1000 : parseInt(els.dur.value, 10) * 60;
+    const hemiElapsed = () => playing ? clamp((performance.now() - (endTime - totalMs)) / 1000, 0, totalMs / 1000) : 0;
+    function layerBeatAt(l, e) {
+      const R = journey().ramp * sessionSecs();
+      const p = R > 0 ? clamp(e / R, 0, 1) : 1;
+      return l.b0 + (l.b1 - l.b0) * p;
+    }
+    function hemiPhase(e) {
+      const l = journey().layers[0];
+      if (e >= journey().ramp * sessionSecs() || l.b0 === l.b1) return 'Holding';
+      return l.b1 < l.b0 ? 'Descending' : 'Ascending';
+    }
+
     // ---- Labels / live updates ----
     function bandName(v) { return v<=4?'Delta':v<8?'Theta':v<13?'Alpha':v<30?'Beta':'Gamma'; }
     function syncPresetFromBeat() {
@@ -436,6 +571,9 @@
       if (mode === 'binaural') {
         const v = parseFloat(els.beat.value);
         els.nowTag.innerHTML = `${bandName(v)} · ${v.toFixed(1)}&nbsp;Hz`;
+      } else if (mode === 'hemi') {
+        const e = hemiElapsed(), b = layerBeatAt(journey().layers[0], e);
+        els.nowTag.innerHTML = `${playing ? hemiPhase(e) : journey().name} · ${b.toFixed(1)}&nbsp;Hz`;
       } else {
         els.nowTag.innerHTML = `EMDR · ${cadence(parseInt(els.tone.value,10), parseInt(els.pause.value,10))}/min`;
       }
@@ -453,7 +591,7 @@
     function updateBeat() {
       const v = parseFloat(els.beat.value);
       els.beatVal.textContent = v.toFixed(1) + ' Hz';
-      syncPresetFromBeat(); refreshNowTag();
+      syncPresetFromBeat(); refreshNowTag(); updateEarMap();
       if (mode === 'binaural') scheduleRerender();
     }
     function updateRhythm() {
@@ -463,9 +601,87 @@
       if (mode === 'bilateral') scheduleRerender();
     }
     function updateBase() {
-      els.baseVal.textContent = Math.round(parseFloat(els.base.value)) + ' Hz';
+      const v = parseFloat(els.base.value);
+      els.baseVal.textContent = (v % 1 ? v.toFixed(1) : v) + ' Hz';
+      updateEarMap();
       scheduleRerender();
     }
+
+    // ---- Ear assignment (binaural) ----
+    // The tones are carrier (lower) and carrier + beat (higher); `higherEar` says
+    // which ear gets the higher one. Values snap to 0.5 Hz so the 2 s loop stays
+    // seamless (both channels complete whole cycles).
+    const q05 = v => Math.round(v * 2) / 2;
+    function earFreqs() {
+      const lo = parseFloat(els.base.value), hi = lo + parseFloat(els.beat.value);
+      return higherEar === 'left' ? { L: hi, R: lo } : { L: lo, R: hi };
+    }
+    function updateEarMap() {
+      if (!els.earL) return;
+      const { L, R } = earFreqs();
+      if (document.activeElement !== els.earL) els.earL.value = L.toFixed(1);
+      if (document.activeElement !== els.earR) els.earR.value = R.toFixed(1);
+      els.earBeat.textContent = 'Beat ' + parseFloat(els.beat.value).toFixed(1) + ' Hz';
+      els.earHiL.hidden = higherEar !== 'left';
+      els.earHiR.hidden = higherEar !== 'right';
+    }
+    // Commit an edit to one ear. The ear the user just typed is kept as entered
+    // (snapped to 0.5 Hz); if needed, the *other* ear is adjusted to stay valid.
+    // Never moves focus, so tapping from one ear into the other keeps the keyboard up.
+    function applyEarInputs(edited) {
+      const cur = earFreqs();
+      let L = q05(parseFloat(els.earL.value)), R = q05(parseFloat(els.earR.value));
+      if (!isFinite(L)) L = cur.L;
+      if (!isFinite(R)) R = cur.R;
+      L = clamp(L, 60, 540); R = clamp(R, 60, 540);
+      const keepL = edited === 'L';
+      let note = '';
+      if (L === R) {
+        if (keepL) R += 0.5; else L += 0.5;
+        note = 'Identical tones make no beat — set the other ear 0.5 Hz higher.';
+      } else if (Math.abs(L - R) > 40) {
+        if (keepL) R = clamp(L + Math.sign(R - L) * 40, 60, 540);
+        else       L = clamp(R + Math.sign(L - R) * 40, 60, 540);
+        note = 'Binaural beats aren\u2019t perceived above ~40 Hz — kept the other ear within 40 Hz.';
+      }
+      higherEar = L > R ? 'left' : 'right';
+      let lo = Math.min(L, R);
+      const beat = Math.abs(L - R);
+      if (lo > 500) { lo = 500; note = 'Tones top out at 500 Hz (lower) / 540 Hz (higher).'; }
+      els.earNote.textContent = note;
+      els.base.value = lo; els.beat.value = beat;
+      updateBase(); updateBeat();   // re-renders both fields except one that has focus
+    }
+    els.earL.addEventListener('change', () => applyEarInputs('L'));
+    els.earR.addEventListener('change', () => applyEarInputs('R'));
+    [els.earL, els.earR].forEach(inp => {
+      inp.addEventListener('keydown', e => { if (e.key === 'Enter') inp.blur(); });
+      inp.addEventListener('blur', updateEarMap);   // show the normalized value once editing ends
+    });
+    els.swapEars.addEventListener('click', () => {
+      higherEar = higherEar === 'left' ? 'right' : 'left';
+      els.earNote.textContent = '';
+      updateEarMap();
+      if (mode === 'binaural') scheduleRerender();
+    });
+
+    // ---- Hemispheric controls ----
+    function updateNoise() {
+      els.noiseVal.textContent = els.noise.value + '%';
+      applyNoise();
+    }
+    els.noise.addEventListener('input', updateNoise);
+    els.surfSelect.addEventListener('click', e => {
+      const b = e.target.closest('button'); if (!b) return;
+      surfOn = b.dataset.surf === 'on';
+      [...els.surfSelect.children].forEach(c => c.classList.toggle('active', c === b));
+      applyNoise();
+    });
+    els.journeys.addEventListener('click', e => {
+      const b = e.target.closest('.preset'); if (!b) return;
+      activeJourney = b.dataset.key; renderJourneys(); refreshNowTag();
+      if (mode === 'hemi') scheduleRerender();
+    });
     function updateVol() {
       const v = parseInt(els.vol.value, 10);
       els.volVal.textContent = v + '%';
@@ -510,12 +726,14 @@
       [...els.modeswitch.children].forEach(c => {
         const on = c === b; c.classList.toggle('active', on); c.setAttribute('aria-selected', on);
       });
-      els.app.classList.toggle('mode-binaural', mode === 'binaural');
-      els.app.classList.toggle('mode-bilateral', mode === 'bilateral');
-      els.vizIdle.textContent = mode === 'bilateral'
-        ? 'Press play — the tone will alternate ear to ear'
-        : 'Press play to begin your session';
-      refreshNowTag();
+      els.app.classList.remove('mode-binaural', 'mode-bilateral', 'mode-hemi');
+      els.app.classList.add('mode-' + mode);
+      els.vizIdle.textContent = {
+        binaural:  'Press play to begin your session',
+        bilateral: 'Press play — the tone will alternate ear to ear',
+        hemi:      'Press play to begin your journey',
+      }[mode];
+      resizeCanvas(); refreshNowTag();
     });
 
     // ---- Transport ----
@@ -532,11 +750,14 @@
 
     // ---- Transport ----
     function play() {
+      totalMs = parseInt(els.dur.value, 10) * 60 * 1000;
+      endTime = performance.now() + totalMs;
       // Create the graph synchronously inside the tap so iOS unlocks audio.
       audioCtx = new (window.AudioContext || window.webkitAudioContext)();
       gainNode = audioCtx.createGain();
-      gainNode.connect(audioCtx.destination);
-      startSource(buildBuffer());   // gapless looping source
+      routeOutput();                // gain → media element (background) or speaker (fallback)
+      if (mode === 'hemi') startHemi(0);   // layered oscillators + noise, glides scheduled on the audio clock
+      else startSource(buildBuffer());     // gapless looping source → gain
       startFadeIn();                // ramp gain 0 → target
       if (audioCtx.state === 'suspended') audioCtx.resume();
 
@@ -544,8 +765,6 @@
       els.player.classList.add('playing');
       setPlayBtn(true);
       els.timerLabel.textContent = 'Time remaining';
-      totalMs = parseInt(els.dur.value, 10) * 60 * 1000;
-      endTime = performance.now() + totalMs;
       acquireWakeLock();
       setupMediaSession();
       tick(); tickTimer = setInterval(tick, 250);
@@ -565,7 +784,9 @@
         } catch (e) {}
         setTimeout(() => { try { if (s) s.stop(); } catch (e) {} try { c.close(); } catch (e) {} }, 220);
       }
-      playing = false; audioCtx = null; srcNode = null; gainNode = null;
+      try { els.bgAudio.pause(); els.bgAudio.srcObject = null; } catch (e) {}
+      playing = false; audioCtx = null; srcNode = null; gainNode = null; streamDest = null;
+      hemiNodes = []; noiseGain = null; surfDepth = null;   // closed with the context
       releaseWakeLock();
       if ('mediaSession' in navigator) navigator.mediaSession.playbackState = 'none';
       els.player.classList.remove('playing');
@@ -574,13 +795,14 @@
       els.timer.firstChild.textContent = pad(els.dur.value) + ':00';
       els.progressBar.style.width = '0%';
       els.orb.style.left = '10%'; els.orb.style.transform = 'none'; els.orb.classList.remove('pulse');
-      clearCanvas();
+      clearCanvas(); refreshNowTag();
     }
 
     function tick() {
       const remaining = endTime - performance.now();
       els.timer.firstChild.textContent = fmtTime(remaining);
       els.progressBar.style.width = clamp((1 - remaining / totalMs) * 100, 0, 100) + '%';
+      if (mode === 'hemi') refreshNowTag();   // live glide status, e.g. "Descending · 6.8 Hz"
       if (remaining <= 0) stop();
     }
 
@@ -599,15 +821,15 @@
     // Returns {left:Float32Array, right:Float32Array} for one seamless loop at rate `sr`.
     function renderLoopPCM(sr) {
       if (mode === 'binaural') {
-        // 2.0 s loops seamlessly: carrier is integer Hz and beat a multiple of 0.5 Hz,
-        // so both channels complete a whole number of cycles in 2 seconds.
+        // 2.0 s loops seamlessly: both ear tones are multiples of 0.5 Hz, so each
+        // channel completes a whole number of cycles in 2 seconds.
         const dur = 2.0, n = Math.round(sr * dur);
-        const base = parseFloat(els.base.value), beat = parseFloat(els.beat.value);
+        const { L: fL, R: fR } = earFreqs();   // user-chosen tone for each ear
         const L = new Float32Array(n), R = new Float32Array(n);
         for (let i = 0; i < n; i++) {
           const t = i / sr;
-          L[i] = PEAK * waveSample(waveType, base * t);
-          R[i] = PEAK * waveSample(waveType, (base + beat) * t);
+          L[i] = PEAK * waveSample(waveType, fL * t);
+          R[i] = PEAK * waveSample(waveType, fR * t);
         }
         return { left: L, right: R };
       }
@@ -657,7 +879,124 @@
     // Rebuild the loop after a sound-shaping change (debounced via scheduleRerender).
     function rebuild() {
       if (!playing || !audioCtx) return;
-      startSource(buildBuffer());
+      if (mode === 'hemi') startHemi(hemiElapsed());   // resume the glide from where the session is
+      else startSource(buildBuffer());
+    }
+
+    // ---- HEMISPHERIC SYNC engine ----
+    // Three binaural tone pairs (lower tone left, higher right) summed through a
+    // channel merger, plus a stereo pink-noise bed with an optional slow "surf"
+    // swell. Beat glides are scheduled as AudioParam ramps on the audio clock, so
+    // they need no JS timers and keep running with the screen locked.
+    // Fade the current layer set out over `fadeS` seconds, then stop it (scheduled
+    // on the audio clock), so switching journeys mid-session crossfades cleanly.
+    function stopHemiNodes(fadeS) {
+      const old = hemiNodes; hemiNodes = []; noiseGain = null; surfDepth = null;
+      if (!old.length || !audioCtx) return;
+      const t = audioCtx.currentTime, f = fadeS || 0;
+      const bus = old.find(n => n.__bus);
+      if (bus && f) {
+        try { bus.gain.cancelScheduledValues(t); bus.gain.setValueAtTime(bus.gain.value, t); bus.gain.linearRampToValueAtTime(0.0001, t + f); } catch (e) {}
+      }
+      old.forEach(n => { try { if (n.stop) n.stop(t + f); } catch (e) {} });
+      setTimeout(() => old.forEach(n => { try { n.disconnect(); } catch (e) {} }), f * 1000 + 120);
+    }
+
+    function startHemi(e) {
+      stopHemiNodes(0.25);
+      const j = journey(), now = audioCtx.currentTime;
+      const remain = Math.max(0.05, j.ramp * (totalMs / 1000) - e);   // seconds of glide left
+      const merger = audioCtx.createChannelMerger(2);
+      const bus = audioCtx.createGain();               // short fade-in so a mid-session rebuild doesn't click
+      bus.__bus = true;
+      merger.connect(bus); bus.connect(gainNode);
+      bus.gain.setValueAtTime(0.0001, now);
+      bus.gain.linearRampToValueAtTime(1, now + 0.25);
+      hemiNodes.push(merger, bus);
+
+      j.layers.forEach(l => {
+        const oL = audioCtx.createOscillator(), oR = audioCtx.createOscillator();
+        const gL = audioCtx.createGain(), gR = audioCtx.createGain();
+        gL.gain.value = gR.gain.value = l.g;
+        oL.frequency.setValueAtTime(l.c, now);
+        oR.frequency.setValueAtTime(l.c + layerBeatAt(l, e), now);
+        oR.frequency.linearRampToValueAtTime(l.c + l.b1, now + remain);   // the glide
+        oL.connect(gL); gL.connect(merger, 0, 0);
+        oR.connect(gR); gR.connect(merger, 0, 1);
+        oL.start(now); oR.start(now);
+        hemiNodes.push(oL, oR, gL, gR);
+      });
+
+      // Pink-noise bed, with a slow LFO on its level for an ocean-surf swell.
+      const nsrc = audioCtx.createBufferSource();
+      nsrc.buffer = pinkNoiseBuffer(); nsrc.loop = true;
+      noiseGain = audioCtx.createGain();
+      const lfo = audioCtx.createOscillator(); lfo.frequency.value = 0.07;   // ~14 s per wave
+      surfDepth = audioCtx.createGain();
+      nsrc.connect(noiseGain); noiseGain.connect(bus);
+      lfo.connect(surfDepth); surfDepth.connect(noiseGain.gain);
+      applyNoise(true);
+      nsrc.start(now); lfo.start(now);
+      hemiNodes.push(nsrc, noiseGain, lfo, surfDepth);
+    }
+
+    function noiseLevels() {
+      const lv = (parseInt(els.noise.value, 10) / 100) * 0.3;          // peak noise amplitude
+      return surfOn ? { base: lv * 0.62, depth: lv * 0.38 } : { base: lv, depth: 0 };
+    }
+    function applyNoise(instant) {
+      if (!noiseGain || !surfDepth || !audioCtx) return;
+      const { base, depth } = noiseLevels(), t = audioCtx.currentTime;
+      if (instant) { noiseGain.gain.value = base; surfDepth.gain.value = depth; return; }
+      noiseGain.gain.setTargetAtTime(base, t, 0.08);
+      surfDepth.gain.setTargetAtTime(depth, t, 0.08);
+    }
+
+    // Stereo pink noise (Paul Kellet's filter), 8 s, with an equal-power
+    // crossfade folded into the start so the loop point is seamless.
+    function pinkNoise(n) {
+      const out = new Float32Array(n);
+      let b0 = 0, b1 = 0, b2 = 0, b3 = 0, b4 = 0, b5 = 0, b6 = 0;
+      for (let i = 0; i < n; i++) {
+        const w = Math.random() * 2 - 1;
+        b0 = 0.99886 * b0 + w * 0.0555179; b1 = 0.99332 * b1 + w * 0.0750759;
+        b2 = 0.96900 * b2 + w * 0.1538520; b3 = 0.86650 * b3 + w * 0.3104856;
+        b4 = 0.55000 * b4 + w * 0.5329522; b5 = -0.7616 * b5 - w * 0.0168980;
+        out[i] = (b0 + b1 + b2 + b3 + b4 + b5 + b6 + w * 0.5362) * 0.11;
+        b6 = w * 0.115926;
+      }
+      return out;
+    }
+    function pinkNoiseBuffer() {
+      const sr = audioCtx.sampleRate, n = Math.round(sr * 8), F = Math.round(sr * 0.5);
+      const buf = audioCtx.createBuffer(2, n, sr);
+      for (let ch = 0; ch < 2; ch++) {
+        const raw = pinkNoise(n + F), out = buf.getChannelData(ch);
+        out.set(raw.subarray(0, n));
+        for (let i = 0; i < F; i++) {
+          const a = (i / F) * Math.PI / 2;
+          out[i] = raw[i] * Math.sin(a) + raw[n + i] * Math.cos(a);   // tail flows into head
+        }
+      }
+      return buf;
+    }
+
+    // ---- Output routing: prefer a media element (survives screen-off / lock) ----
+    function routeOutput() {
+      try {
+        streamDest = audioCtx.createMediaStreamDestination();
+        gainNode.connect(streamDest);
+        els.bgAudio.srcObject = streamDest.stream;
+        els.bgAudio.muted = false;
+        els.bgAudio.volume = 1;      // level is controlled by the GainNode
+        const pr = els.bgAudio.play();
+        if (pr && pr.catch) pr.catch(directOutput); // element refused → speaker fallback
+      } catch (e) { directOutput(); }
+    }
+    // Fallback: route straight to the speakers (audible everywhere, but the OS may
+    // suspend it when the tab is backgrounded).
+    function directOutput() {
+      try { if (gainNode && audioCtx) gainNode.connect(audioCtx.destination); } catch (e) {}
     }
 
     // ---- Session-start fade-in: GainNode ramp 0 → target over FADE_S ----
@@ -687,10 +1026,10 @@
       try {
         navigator.mediaSession.metadata = new MediaMetadata({
           title: 'Neurowave Synth',
-          artist: mode === 'binaural' ? 'Binaural beats' : 'Bilateral (EMDR)',
+          artist: { binaural: 'Binaural beats', bilateral: 'Bilateral (EMDR)', hemi: 'Hemispheric Sync · ' + journey().name }[mode],
           album: 'Neural soundscape',
         });
-        navigator.mediaSession.setActionHandler('play',  () => { if (!playing) play(); else if (audioCtx) audioCtx.resume(); });
+        navigator.mediaSession.setActionHandler('play',  () => { if (!playing) play(); else { if (audioCtx) audioCtx.resume(); els.bgAudio.play().catch(() => {}); } });
         navigator.mediaSession.setActionHandler('pause', () => stop());
         navigator.mediaSession.setActionHandler('stop',  () => stop());
         navigator.mediaSession.playbackState = 'playing';
@@ -702,6 +1041,7 @@
       if (document.visibilityState === 'visible' && playing) {
         acquireWakeLock();
         if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+        if (els.bgAudio && els.bgAudio.paused) els.bgAudio.play().catch(() => {});
         if (performance.now() >= endTime) stop(); else tick();
       }
     });
@@ -711,7 +1051,31 @@
       rafId = requestAnimationFrame(visualLoop);
       if (!playing) return;
       if (mode === 'binaural') drawBinaural();
+      else if (mode === 'hemi') drawHemi();
       else updateOrb();
+    }
+
+    // Three layered waves, one per tone pair; each swells at its layer's current beat.
+    function drawHemi() {
+      const w = els.canvas.clientWidth, h = els.canvas.clientHeight;
+      const j = journey(), e = hemiElapsed(), t = performance.now() / 1000;
+      const cols = ['#6ee7ff', '#a78bfa', '#34d399'];
+      ctx2d.clearRect(0, 0, w, h);
+      j.layers.forEach((l, k) => {
+        const b = layerBeatAt(l, e), amp = (h / 2 - 10) * (0.95 - k * 0.22);
+        ctx2d.lineWidth = 2.4 - k * 0.6; ctx2d.strokeStyle = cols[k % 3];
+        ctx2d.globalAlpha = 1 - k * 0.25; ctx2d.shadowBlur = 12; ctx2d.shadowColor = cols[k % 3];
+        ctx2d.beginPath();
+        for (let x = 0; x <= w; x += 2) {
+          const u = x / w;
+          const carrier = Math.sin((u * (9 + k * 4) - t * (1.2 + k * 0.5)) * Math.PI * 2);
+          const env = 0.5 + 0.5 * Math.sin((u * 1.5 - t * (b / 8) + k * 0.3) * Math.PI * 2);
+          const y = h / 2 + carrier * amp * env;
+          x === 0 ? ctx2d.moveTo(x, y) : ctx2d.lineTo(x, y);
+        }
+        ctx2d.stroke();
+      });
+      ctx2d.globalAlpha = 1; ctx2d.shadowBlur = 0;
     }
 
     function drawBinaural() {
@@ -757,8 +1121,8 @@
     window.addEventListener('resize', resizeCanvas);
 
     // ---- Init ----
-    renderPresets(); renderRhythmChips(); resizeCanvas();
-    updateBeat(); updateRhythm(); updateBase(); updateVol(); updateDur(); refreshNowTag();
+    renderPresets(); renderRhythmChips(); renderJourneys(); resizeCanvas();
+    updateBeat(); updateRhythm(); updateBase(); updateVol(); updateDur(); updateNoise(); refreshNowTag();
   </script>
 </body>
 </html>
