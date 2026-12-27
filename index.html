@@ -194,7 +194,9 @@
   .ear { background: rgba(10, 15, 32, 0.4); border: 1px solid var(--border); border-radius: 12px; padding: 9px 12px 10px; transition: border-color 0.18s; min-width: 0; }
   .ear:focus-within { border-color: var(--border-bright); }
   .ear .lbl { font-size: 0.66rem; font-weight: 600; letter-spacing: 1.2px; text-transform: uppercase; color: var(--text-faint); margin-bottom: 3px; white-space: nowrap; }
-  .ear .hi { color: var(--accent); letter-spacing: 0.6px; margin-left: 4px; }
+  .ear .hi { color: var(--accent); margin-left: 5px; font-size: 0.6rem; letter-spacing: 0; }
+  .ear.is-hi { border-color: rgba(110, 231, 255, 0.38); background: rgba(110, 231, 255, 0.05); }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
   .ear .inp { display: flex; align-items: baseline; gap: 4px; }
   .ear input {
     width: 100%; min-width: 0; background: transparent; border: none; outline: none; padding: 0; margin: 0;
@@ -203,6 +205,15 @@
   }
   .ear input::-webkit-outer-spin-button, .ear input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
   .ear .unit { font-size: 0.78rem; color: var(--text-faint); }
+  .ear .steps { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 8px; }
+  .step {
+    height: 34px; border-radius: 9px; border: 1px solid var(--border); background: rgba(110, 231, 255, 0.06);
+    color: var(--text); font-family: 'Space Grotesk', sans-serif; font-size: 1.15rem; font-weight: 600; line-height: 1;
+    cursor: pointer; touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
+    transition: background 0.12s, border-color 0.12s;
+  }
+  .step:hover { border-color: var(--border-bright); }
+  .step:active { background: rgba(110, 231, 255, 0.2); }
   .swap {
     width: 42px; height: 42px; border-radius: 12px; border: 1px solid rgba(110, 231, 255, 0.25);
     background: rgba(110, 231, 255, 0.08); color: var(--accent); display: grid; place-items: center;
@@ -212,6 +223,50 @@
   .swap:active { transform: rotate(180deg); }
   .swap svg { width: 18px; height: 18px; }
   .ear-note { font-size: 0.72rem; color: #fbbf24; margin: 8px 2px 0; min-height: 0; }
+
+  /* Custom journey builder (hemispheric) */
+  .jrow { display: flex; gap: 8px; align-items: stretch; }
+  .jrow .preset { flex: 1; min-width: 0; }
+  .jedit {
+    width: 46px; flex: none; border-radius: 14px; border: 1px solid var(--border); background: rgba(10, 15, 32, 0.35);
+    color: var(--text-dim); display: grid; place-items: center; cursor: pointer; transition: all 0.18s;
+  }
+  .jedit:hover { color: var(--accent); border-color: var(--border-bright); }
+  .jedit svg { width: 18px; height: 18px; }
+  .jb-group { font-family: 'Space Grotesk', sans-serif; font-size: 0.68rem; font-weight: 600; letter-spacing: 1.5px; text-transform: uppercase; color: var(--text-faint); margin: 8px 2px 0; }
+  .jb-new {
+    width: 100%; margin-top: 10px; padding: 13px; border-radius: 14px; border: 1px dashed var(--border-bright);
+    background: transparent; color: var(--accent); font-family: 'Space Grotesk', sans-serif; font-weight: 600; font-size: 0.92rem;
+    display: flex; align-items: center; justify-content: center; gap: 8px; cursor: pointer; transition: background 0.18s;
+  }
+  .jb-new:hover { background: rgba(110, 231, 255, 0.06); }
+  .jb-new svg { width: 18px; height: 18px; }
+  .jb-new[hidden], .builder[hidden], .jb-lbody[hidden] { display: none; }
+  .builder {
+    margin-top: 12px; padding: 16px; border-radius: 16px; background: rgba(10, 15, 32, 0.45);
+    border: 1px solid var(--border-bright); display: flex; flex-direction: column; gap: 18px;
+  }
+  .jb-title { margin: 0 !important; color: var(--accent) !important; }
+  .jb-text {
+    width: 100%; background: rgba(10, 15, 32, 0.5); border: 1px solid var(--border); border-radius: 10px;
+    padding: 11px 12px; color: var(--text); font-family: 'Inter', sans-serif; font-size: 16px; font-weight: 600; outline: none;
+  }
+  .jb-text:focus { border-color: var(--border-bright); }
+  .jb-graph-wrap { background: rgba(10, 15, 32, 0.5); border: 1px solid var(--border); border-radius: 12px; padding: 10px 10px 9px; }
+  .jb-graph { width: 100%; height: auto; display: block; }
+  .jb-graph .band { stroke: rgba(140, 170, 255, 0.12); stroke-width: 1; }
+  .jb-graph text { fill: var(--text-faint); font-family: 'Inter', sans-serif; font-size: 10px; font-weight: 600; }
+  .jb-graph-cap { font-size: 0.74rem; color: var(--text-dim); margin-top: 6px; line-height: 1.45; }
+  .jb-layer { border-top: 1px solid var(--border); padding-top: 16px; display: flex; flex-direction: column; gap: 18px; }
+  .jb-lh { display: flex; align-items: center; gap: 9px; font-family: 'Space Grotesk', sans-serif; font-weight: 600; font-size: 0.9rem; color: var(--text); }
+  .jb-lh span { font-family: 'Inter', sans-serif; font-weight: 500; font-size: 0.72rem; color: var(--text-faint); }
+  label.jb-lh { cursor: pointer; }
+  .jb-lh input { width: 18px; height: 18px; margin: 0; accent-color: #6ee7ff; }
+  .jb-lbody { display: flex; flex-direction: column; gap: 18px; }
+  .jb-actions { display: grid; grid-template-columns: 2fr 1fr; gap: 10px; }
+  .btn-ghost { color: var(--text); background: rgba(140, 170, 255, 0.08); border: 1px solid var(--border); }
+  .jb-delete { background: none; border: none; color: #fb7185; font-family: 'Inter', sans-serif; font-size: 0.82rem; font-weight: 600; cursor: pointer; padding: 4px; align-self: center; }
+  .jb-delete[hidden] { display: none; }
   .ear-note:empty { display: none; }
   .card-sub { font-size: 0.78rem; color: var(--text-dim); margin: 0 2px 12px; line-height: 1.45; }
 
@@ -329,6 +384,11 @@
       <p class="section-title" style="margin-bottom:6px">Journeys</p>
       <p class="card-sub">Three layered binaural tone pairs over a pink-noise bed. The beat frequencies glide slowly through the session to guide you from one brainwave state to another.</p>
       <div class="presets" id="journeys" role="group"></div>
+      <button type="button" class="jb-new" id="jbNew">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+        Build a custom journey
+      </button>
+      <div class="builder" id="builder" hidden></div>
     </section>
 
     <!-- Sound design -->
@@ -379,18 +439,26 @@
       <!-- Binaural: which tone goes in which ear -->
       <div class="field only-binaural">
         <label><span class="name">Ear assignment</span><span class="val" id="earBeat">Beat 10.0 Hz</span></label>
-        <div class="hint">Type the exact tone for each ear — the difference between them is the beat</div>
+        <div class="hint">Type a tone for each ear, or nudge it with − / + (0.5 Hz; hold to go faster). The difference between them is the beat.</div>
         <div class="earmap">
           <div class="ear">
-            <div class="lbl">Left ear<span class="hi" id="earHiL" hidden>· higher</span></div>
+            <div class="lbl">Left ear<span class="hi" id="earHiL" title="Higher tone" hidden><span aria-hidden="true">▲</span><span class="sr">(higher tone)</span></span></div>
             <div class="inp"><input type="number" id="earL" inputmode="decimal" step="0.5" min="60" max="540" aria-label="Left ear frequency in hertz"><span class="unit">Hz</span></div>
+            <div class="steps">
+              <button type="button" class="step" data-ear="L" data-dir="-1" aria-label="Lower left ear by 0.5 hertz">−</button>
+              <button type="button" class="step" data-ear="L" data-dir="1" aria-label="Raise left ear by 0.5 hertz">+</button>
+            </div>
           </div>
           <button class="swap" id="swapEars" type="button" aria-label="Swap left and right tones" title="Swap ears">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 7h13m0 0-4-4m4 4-4 4M17 17H4m0 0 4-4m-4 4 4 4"/></svg>
           </button>
           <div class="ear">
-            <div class="lbl">Right ear<span class="hi" id="earHiR">· higher</span></div>
+            <div class="lbl">Right ear<span class="hi" id="earHiR" title="Higher tone"><span aria-hidden="true">▲</span><span class="sr">(higher tone)</span></span></div>
             <div class="inp"><input type="number" id="earR" inputmode="decimal" step="0.5" min="60" max="540" aria-label="Right ear frequency in hertz"><span class="unit">Hz</span></div>
+            <div class="steps">
+              <button type="button" class="step" data-ear="R" data-dir="-1" aria-label="Lower right ear by 0.5 hertz">−</button>
+              <button type="button" class="step" data-ear="R" data-dir="1" aria-label="Raise right ear by 0.5 hertz">+</button>
+            </div>
           </div>
         </div>
         <div class="ear-note" id="earNote" aria-live="polite"></div>
@@ -474,6 +542,7 @@
       earL: $('earL'), earR: $('earR'), swapEars: $('swapEars'), earBeat: $('earBeat'),
       earHiL: $('earHiL'), earHiR: $('earHiR'), earNote: $('earNote'),
       journeys: $('journeys'), noise: $('noiseLevel'), noiseVal: $('noiseValue'), surfSelect: $('surfSelect'),
+      jbNew: $('jbNew'), builder: $('builder'),
     };
     const ctx2d = els.canvas.getContext('2d');
 
@@ -536,15 +605,25 @@
         layers: [{ c: 200, b0: 4,  b1: 12,  g: 0.28 }, { c: 300, b0: 5,  b1: 14,  g: 0.18 }, { c: 150, b0: 3,  b1: 10,  g: 0.12 }] },
     ];
     let activeJourney = 'deep';
-    const journey = () => JOURNEYS.find(j => j.key === activeJourney) || JOURNEYS[0];
-    const fmtB = v => (v % 1 ? v.toFixed(1) : String(v));
-    function renderJourneys() {
-      els.journeys.innerHTML = JOURNEYS.map(j => `
-        <button class="preset ${j.key===activeJourney?'active':''}" data-key="${j.key}" aria-pressed="${j.key===activeJourney}">
-          <span class="swatch" style="background:linear-gradient(135deg, ${j.c}, ${shade(j.c)})">${j.name[0]}</span>
-          <span class="meta"><span class="t">${j.name} <span class="hz">${fmtB(j.layers[0].b0)} → ${fmtB(j.layers[0].b1)} Hz</span></span><span class="d">${j.desc}</span></span>
+    let customJourneys = [];            // user-built journeys (saved in this browser)
+    const allJourneys = () => JOURNEYS.concat(customJourneys);
+    const journey = () => allJourneys().find(j => j.key === activeJourney) || JOURNEYS[1];
+    const fmtB = v => (v % 1 ? (+v.toFixed(2)).toString() : String(v));
+    const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    function journeyCard(j) {
+      const on = j.key === activeJourney;
+      return `<button class="preset ${on?'active':''}" data-key="${esc(j.key)}" aria-pressed="${on}">
+          <span class="swatch" style="background:linear-gradient(135deg, ${j.c}, ${shade(j.c)})">${esc((j.name[0] || 'J').toUpperCase())}</span>
+          <span class="meta"><span class="t">${esc(j.name)} <span class="hz">${fmtB(j.layers[0].b0)} → ${fmtB(j.layers[0].b1)} Hz</span></span><span class="d">${esc(j.desc)}</span></span>
           <svg class="check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>
-        </button>`).join('');
+        </button>`;
+    }
+    function renderJourneys() {
+      const pen = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>';
+      els.journeys.innerHTML = JOURNEYS.map(journeyCard).join('') +
+        (customJourneys.length ? '<p class="jb-group">Your journeys</p>' + customJourneys.map(j =>
+          `<div class="jrow">${journeyCard(j)}<button type="button" class="jedit" data-edit="${esc(j.key)}" aria-label="Edit ${esc(j.name)}" title="Edit">${pen}</button></div>`).join('') : '');
+      els.jbNew.hidden = customJourneys.length >= 30 || !els.builder.hidden;
     }
     // Session timing helpers (seconds)
     const sessionSecs = () => playing ? totalMs / 1000 : parseInt(els.dur.value, 10) * 60;
@@ -560,6 +639,185 @@
       return l.b1 < l.b0 ? 'Descending' : 'Ascending';
     }
 
+    // ---- Custom journey builder ----
+    // A custom journey is stored as a small "spec": a lead beat path (start → end
+    // over `ramp`% of the session, then hold) plus up to three layers. Layer 1
+    // follows the path; layers 2–3 run at a ratio of it on their own carrier.
+    // Specs live in localStorage (this browser only).
+    const JB_KEY = 'nws.customJourneys.v1';
+    const JB_COLORS = ['#f472b6', '#38bdf8', '#a3e635', '#fb923c', '#e879f9', '#2dd4bf'];
+    const JB_DEFAULT = { name: 'My Journey', start: 10, end: 6, ramp: 70, c1: 200, g1: 100,
+      on2: true, c2: 300, r2: 0.8, g2: 65, on3: true, c3: 120, r3: 0.4, g3: 45 };
+    let jbEditing = null;   // key of the journey being edited, or null for a new one
+
+    function normSpec(s) {
+      s = Object.assign({}, JB_DEFAULT, s || {});
+      const n = (v, a, b, d) => { v = Number(v); return isFinite(v) ? clamp(v, a, b) : d; };
+      return {
+        key: s.key ? String(s.key) : '', color: /^#[0-9a-f]{6}$/i.test(s.color) ? s.color : JB_COLORS[0],
+        name: String(s.name || '').trim().slice(0, 32) || 'My Journey',
+        start: q05(n(s.start, 0.5, 40, 10)), end: q05(n(s.end, 0.5, 40, 6)), ramp: n(s.ramp, 10, 100, 70),
+        c1: n(s.c1, 60, 500, 200), g1: n(s.g1, 10, 100, 100),
+        on2: !!s.on2, c2: n(s.c2, 60, 500, 300), r2: n(s.r2, 0.25, 2, 0.8), g2: n(s.g2, 10, 100, 65),
+        on3: !!s.on3, c3: n(s.c3, 60, 500, 120), r3: n(s.r3, 0.25, 2, 0.4), g3: n(s.g3, 10, 100, 45),
+      };
+    }
+    function specLayers(s) {
+      const B = v => Math.round(clamp(v, 0.25, 45) * 100) / 100;
+      const L = [{ c: s.c1, b0: B(s.start), b1: B(s.end), g: 0.3 * s.g1 / 100 }];
+      if (s.on2) L.push({ c: s.c2, b0: B(s.start * s.r2), b1: B(s.end * s.r2), g: 0.3 * s.g2 / 100 });
+      if (s.on3) L.push({ c: s.c3, b0: B(s.start * s.r3), b1: B(s.end * s.r3), g: 0.3 * s.g3 / 100 });
+      const sum = L.reduce((a, l) => a + l.g, 0);
+      if (sum > 0.58) L.forEach(l => { l.g *= 0.58 / sum; });   // keep headroom under the noise bed
+      return L;
+    }
+    function specToJourney(s) {
+      const layers = specLayers(s);
+      return { key: s.key, name: s.name, c: s.color, ramp: s.ramp / 100, custom: true, spec: s, layers,
+        desc: `${bandName(s.start)} → ${bandName(s.end)} · ${layers.length} layer${layers.length > 1 ? 's' : ''} · custom` };
+    }
+    function loadCustomJourneys() {
+      try {
+        const raw = JSON.parse(localStorage.getItem(JB_KEY) || '[]');
+        if (Array.isArray(raw)) customJourneys = raw.slice(0, 30).map(normSpec).filter(s => s.key).map(specToJourney);
+      } catch (e) { customJourneys = []; }
+    }
+    function saveCustomJourneys() {
+      try { localStorage.setItem(JB_KEY, JSON.stringify(customJourneys.map(j => j.spec))); } catch (e) {}
+    }
+    // A new journey starts as a copy of whichever journey is selected.
+    function seedSpec() {
+      const j = journey();
+      if (j.custom) return normSpec(Object.assign({}, j.spec, { key: '', name: j.spec.name.slice(0, 27) + ' copy' }));
+      const [a, b, c] = j.layers;
+      const r = l => Math.round(clamp(l.b0 / a.b0, 0.25, 2) * 20) / 20;
+      const lv = l => clamp(Math.round(l.g / 0.3 * 100 / 5) * 5, 10, 100);
+      return normSpec({ name: 'My ' + j.name, start: a.b0, end: a.b1, ramp: Math.round(j.ramp * 20) * 5, c1: a.c, g1: lv(a),
+        on2: !!b, c2: b ? b.c : 300, r2: b ? r(b) : 0.8, g2: b ? lv(b) : 65,
+        on3: !!c, c3: c ? c.c : 120, r3: c ? r(c) : 0.4, g3: c ? lv(c) : 45 });
+    }
+
+    const jbRange = (id, name, min, max, step, hint) =>
+      `<div class="field"><label for="${id}"><span class="name">${name}</span><span class="val" id="${id}V"></span></label>` +
+      (hint ? `<div class="hint">${hint}</div>` : '') + `<input type="range" id="${id}" min="${min}" max="${max}" step="${step}"></div>`;
+    els.builder.innerHTML = `
+      <p class="section-title jb-title" id="jbTitle">New journey</p>
+      <div class="field"><label for="jbName"><span class="name">Name</span></label>
+        <input type="text" id="jbName" class="jb-text" maxlength="32" placeholder="My Journey" autocomplete="off" enterkeyhint="done"></div>
+      <div class="jb-graph-wrap"><svg id="jbGraph" class="jb-graph" viewBox="0 0 300 120" aria-hidden="true"></svg>
+        <div class="jb-graph-cap" id="jbCap"></div></div>
+      ${jbRange('jbStart', 'Start beat', 0.5, 40, 0.5)}
+      ${jbRange('jbEnd', 'End beat', 0.5, 40, 0.5)}
+      ${jbRange('jbRamp', 'Glide length', 10, 100, 5, 'How much of the session the glide takes — after that it holds at the end beat')}
+      <div class="jb-layer"><div class="jb-lh">Layer 1 <span>lead · follows the beat path</span></div>
+        ${jbRange('jbC1', 'Carrier tone', 60, 500, 1)}${jbRange('jbG1', 'Level', 10, 100, 5)}</div>
+      ${[2, 3].map(k => `<div class="jb-layer"><label class="jb-lh"><input type="checkbox" id="jbOn${k}"> Layer ${k} <span>supporting · optional</span></label>
+        <div class="jb-lbody" id="jbBody${k}">${jbRange('jbC' + k, 'Carrier tone', 60, 500, 1)}${jbRange('jbR' + k, 'Beat ratio', 0.25, 2, 0.05,
+          'Runs at a multiple of the lead beat — ×0.5 is half its frequency')}${jbRange('jbG' + k, 'Level', 10, 100, 5)}</div></div>`).join('')}
+      <div class="jb-actions"><button type="button" class="btn btn-primary" id="jbSave">Save journey</button>
+        <button type="button" class="btn btn-ghost" id="jbCancel">Cancel</button></div>
+      <button type="button" class="jb-delete" id="jbDelete" hidden>Delete this journey</button>`;
+    const jb = {};
+    ['jbTitle', 'jbName', 'jbGraph', 'jbCap', 'jbStart', 'jbEnd', 'jbRamp', 'jbC1', 'jbG1', 'jbOn2', 'jbC2', 'jbR2', 'jbG2',
+      'jbOn3', 'jbC3', 'jbR3', 'jbG3', 'jbBody2', 'jbBody3', 'jbSave', 'jbCancel', 'jbDelete'].forEach(id => { jb[id] = $(id); });
+    const JB_NUM = ['start', 'end', 'ramp', 'c1', 'g1', 'c2', 'r2', 'g2', 'c3', 'r3', 'g3'];
+    const jbId = k => 'jb' + k[0].toUpperCase() + k.slice(1);   // start → jbStart, c1 → jbC1
+
+    function jbFill(s) {
+      jb.jbName.value = s.name;
+      JB_NUM.forEach(k => { jb[jbId(k)].value = s[k]; });
+      jb.jbOn2.checked = s.on2; jb.jbOn3.checked = s.on3;
+    }
+    function jbRead() {
+      const s = { name: jb.jbName.value, on2: jb.jbOn2.checked, on3: jb.jbOn3.checked };
+      JB_NUM.forEach(k => { s[k] = parseFloat(jb[jbId(k)].value); });
+      return normSpec(s);
+    }
+    function jbRender() {
+      const s = jbRead();
+      const hzBand = v => `${fmtB(v)} Hz · ${bandName(v)}`;
+      $('jbStartV').textContent = hzBand(s.start);
+      $('jbEndV').textContent = hzBand(s.end);
+      $('jbRampV').textContent = s.ramp + '%';
+      [1, 2, 3].forEach(k => {
+        $('jbC' + k + 'V').textContent = s['c' + k] + ' Hz';
+        $('jbG' + k + 'V').textContent = s['g' + k] + '%';
+        if (k > 1) $('jbR' + k + 'V').textContent = '×' + s['r' + k].toFixed(2);
+      });
+      jb.jbBody2.hidden = !s.on2; jb.jbBody3.hidden = !s.on3;
+      jbDrawGraph(s);
+      const dur = parseInt(els.dur.value, 10), mins = Math.round(dur * s.ramp / 10) / 10, n = 1 + s.on2 + s.on3;
+      jb.jbCap.textContent = s.start === s.end
+        ? `Holds at ${fmtB(s.start)} Hz (${bandName(s.start)}) for the whole session · ${n} layer${n > 1 ? 's' : ''}`
+        : `${bandName(s.start)} ${fmtB(s.start)} Hz → ${bandName(s.end)} ${fmtB(s.end)} Hz over ${s.ramp}% of the session ` +
+          `(${fmtB(mins)} of ${dur} min), then holds · ${n} layer${n > 1 ? 's' : ''}`;
+    }
+    // Beat-vs-time preview on a log scale with brainwave band guides.
+    function jbDrawGraph(s) {
+      const W = 300, H = 120, x0 = 20, x1 = W - 6, y0 = 6, y1 = H - 6;
+      const lo = Math.log(0.4), hi = Math.log(42);
+      const Y = b => y1 - (Math.log(clamp(b, 0.4, 42)) - lo) / (hi - lo) * (y1 - y0);
+      const X = f => x0 + (x1 - x0) * f;
+      let g = '<defs><linearGradient id="jbGrad" x1="0" x2="1"><stop offset="0" stop-color="#6ee7ff"/><stop offset="1" stop-color="#a78bfa"/></linearGradient></defs>';
+      [4, 8, 13, 30].forEach(b => { g += `<line class="band" x1="${x0}" x2="${x1}" y1="${Y(b)}" y2="${Y(b)}"/>`; });
+      // band letters centred (geometric mean) within each band
+      [[0.4, 4, 'δ'], [4, 8, 'θ'], [8, 13, 'α'], [13, 30, 'β'], [30, 42, 'γ']].forEach(([a, z, sym]) => {
+        g += `<text x="5" y="${Y(Math.sqrt(a * z)) + 3.5}">${sym}</text>`;
+      });
+      const path = (b0, b1) => `${X(0)},${Y(b0)} ${X(s.ramp / 100)},${Y(b1)} ${X(1)},${Y(b1)}`;
+      if (s.on3) g += `<polyline points="${path(s.start * s.r3, s.end * s.r3)}" fill="none" stroke="#34d399" stroke-width="1.4" stroke-dasharray="3 3" opacity="0.75"/>`;
+      if (s.on2) g += `<polyline points="${path(s.start * s.r2, s.end * s.r2)}" fill="none" stroke="#a78bfa" stroke-width="1.4" stroke-dasharray="3 3" opacity="0.8"/>`;
+      g += `<polyline points="${path(s.start, s.end)}" fill="none" stroke="url(#jbGrad)" stroke-width="2.6" stroke-linejoin="round"/>`;
+      g += `<circle cx="${X(0)}" cy="${Y(s.start)}" r="3.2" fill="#6ee7ff"/><circle cx="${X(s.ramp / 100)}" cy="${Y(s.end)}" r="3.2" fill="#a78bfa"/>`;
+      jb.jbGraph.innerHTML = g;
+    }
+    function jbOpen(key) {
+      jbEditing = key || null;
+      const existing = key && customJourneys.find(j => j.key === key);
+      jbFill(existing ? existing.spec : seedSpec());
+      jb.jbTitle.textContent = existing ? 'Edit journey' : 'New journey · based on ' + journey().name;
+      jb.jbDelete.hidden = !existing;
+      els.builder.hidden = false; els.jbNew.hidden = true;
+      jbRender();
+      els.builder.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+    function jbClose() {
+      els.builder.hidden = true; jbEditing = null;
+      els.jbNew.hidden = customJourneys.length >= 30;
+    }
+    function jbSaveJourney() {
+      const s = jbRead();
+      const existing = jbEditing && customJourneys.find(j => j.key === jbEditing);
+      s.key = existing ? existing.key : 'c' + Date.now().toString(36);
+      s.color = existing ? existing.spec.color : JB_COLORS[customJourneys.length % JB_COLORS.length];
+      const j = specToJourney(s);
+      if (existing) customJourneys[customJourneys.indexOf(existing)] = j; else customJourneys.push(j);
+      saveCustomJourneys();
+      activeJourney = j.key;
+      jbClose(); renderJourneys(); refreshNowTag();
+      if (mode === 'hemi') scheduleRerender();   // if playing, switch to it from the current point
+      const card = els.journeys.querySelector(`.preset[data-key="${j.key}"]`);
+      if (card) card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+    function jbDeleteJourney() {
+      const j = jbEditing && customJourneys.find(x => x.key === jbEditing);
+      if (!j || !confirm(`Delete "${j.name}"?`)) return;
+      customJourneys = customJourneys.filter(x => x !== j);
+      saveCustomJourneys();
+      const wasActive = activeJourney === j.key;
+      if (wasActive) activeJourney = 'deep';
+      jbClose(); renderJourneys(); refreshNowTag();
+      if (wasActive && mode === 'hemi') scheduleRerender();
+    }
+    els.builder.addEventListener('input', jbRender);
+    els.builder.addEventListener('change', jbRender);
+    jb.jbName.addEventListener('keydown', e => { if (e.key === 'Enter') jb.jbName.blur(); });
+    jb.jbSave.addEventListener('click', jbSaveJourney);
+    jb.jbCancel.addEventListener('click', () => { jbClose(); els.jbNew.scrollIntoView({ behavior: 'smooth', block: 'center' }); });
+    jb.jbDelete.addEventListener('click', jbDeleteJourney);
+    els.jbNew.addEventListener('click', () => jbOpen(null));
+    els.dur.addEventListener('input', () => { if (!els.builder.hidden) jbRender(); });   // caption shows minutes
+
     // ---- Labels / live updates ----
     function bandName(v) { return v<=4?'Delta':v<8?'Theta':v<13?'Alpha':v<30?'Beta':'Gamma'; }
     function syncPresetFromBeat() {
@@ -573,7 +831,7 @@
         els.nowTag.innerHTML = `${bandName(v)} · ${v.toFixed(1)}&nbsp;Hz`;
       } else if (mode === 'hemi') {
         const e = hemiElapsed(), b = layerBeatAt(journey().layers[0], e);
-        els.nowTag.innerHTML = `${playing ? hemiPhase(e) : journey().name} · ${b.toFixed(1)}&nbsp;Hz`;
+        els.nowTag.innerHTML = `${playing ? hemiPhase(e) : esc(journey().name)} · ${b.toFixed(1)}&nbsp;Hz`;   // name is user text: escape
       } else {
         els.nowTag.innerHTML = `EMDR · ${cadence(parseInt(els.tone.value,10), parseInt(els.pause.value,10))}/min`;
       }
@@ -624,6 +882,8 @@
       els.earBeat.textContent = 'Beat ' + parseFloat(els.beat.value).toFixed(1) + ' Hz';
       els.earHiL.hidden = higherEar !== 'left';
       els.earHiR.hidden = higherEar !== 'right';
+      els.earHiL.closest('.ear').classList.toggle('is-hi', higherEar === 'left');
+      els.earHiR.closest('.ear').classList.toggle('is-hi', higherEar === 'right');
     }
     // Commit an edit to one ear. The ear the user just typed is kept as entered
     // (snapped to 0.5 Hz); if needed, the *other* ear is adjusted to stay valid.
@@ -658,6 +918,37 @@
       inp.addEventListener('keydown', e => { if (e.key === 'Enter') inp.blur(); });
       inp.addEventListener('blur', updateEarMap);   // show the normalized value once editing ends
     });
+    // − / + steppers: 0.5 Hz per tap; hold to repeat, accelerating to 1 Hz then
+    // 5 Hz steps. A step that would make both ears identical hops past it.
+    function stepEar(ear, dir, size) {
+      const cur = earFreqs();
+      const other = ear === 'L' ? cur.R : cur.L;
+      let v = q05((ear === 'L' ? cur.L : cur.R) + dir * size);
+      if (v === other) v += dir * 0.5;
+      v = clamp(v, 60, 540);
+      els.earL.value = ear === 'L' ? v : cur.L;
+      els.earR.value = ear === 'R' ? v : cur.R;
+      applyEarInputs(ear);
+    }
+    let holdTimer = null;
+    function endHold() { clearTimeout(holdTimer); holdTimer = null; }
+    document.querySelectorAll('.step').forEach(btn => {
+      const ear = btn.dataset.ear, dir = +btn.dataset.dir;
+      btn.addEventListener('pointerdown', e => {
+        if (e.button !== undefined && e.button !== 0) return;
+        e.preventDefault(); endHold();
+        stepEar(ear, dir, 0.5);
+        let n = 0;
+        const again = () => { n++; stepEar(ear, dir, n > 30 ? 5 : n > 12 ? 1 : 0.5); holdTimer = setTimeout(again, n > 6 ? 60 : 110); };
+        holdTimer = setTimeout(again, 420);
+      });
+      ['pointerup', 'pointerleave', 'pointercancel'].forEach(t => btn.addEventListener(t, endHold));
+      btn.addEventListener('contextmenu', e => e.preventDefault());
+      btn.addEventListener('click', e => { if (e.detail === 0) stepEar(ear, dir, 0.5); });   // keyboard (Enter/Space)
+    });
+    window.addEventListener('pointerup', endHold);
+    window.addEventListener('blur', endHold);
+
     els.swapEars.addEventListener('click', () => {
       higherEar = higherEar === 'left' ? 'right' : 'left';
       els.earNote.textContent = '';
@@ -678,6 +969,8 @@
       applyNoise();
     });
     els.journeys.addEventListener('click', e => {
+      const ed = e.target.closest('.jedit');
+      if (ed) { jbOpen(ed.dataset.edit); return; }
       const b = e.target.closest('.preset'); if (!b) return;
       activeJourney = b.dataset.key; renderJourneys(); refreshNowTag();
       if (mode === 'hemi') scheduleRerender();
@@ -1121,6 +1414,7 @@
     window.addEventListener('resize', resizeCanvas);
 
     // ---- Init ----
+    loadCustomJourneys();
     renderPresets(); renderRhythmChips(); renderJourneys(); resizeCanvas();
     updateBeat(); updateRhythm(); updateBase(); updateVol(); updateDur(); updateNoise(); refreshNowTag();
   </script>
