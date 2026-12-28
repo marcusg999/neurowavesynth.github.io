@@ -528,6 +528,10 @@
     let higherEar = 'right';     // binaural: which ear gets the higher tone
     // Hemispheric Sync graph (oscillator layers + pink-noise bed)
     let hemiNodes = [], noiseGain = null, surfDepth = null, surfOn = true;
+    // Session-end fade: its own GainNode after the volume gain, so volume changes
+    // (which cancel scheduled values on gainNode) can't cancel the fade-out.
+    let fadeNode = null;
+    const endFadeSecs = T => clamp(T * 0.1, 10, 60);   // 10% of the session, 10–60 s
 
     const $ = id => document.getElementById(id);
     const els = {
@@ -633,7 +637,13 @@
       const p = R > 0 ? clamp(e / R, 0, 1) : 1;
       return l.b0 + (l.b1 - l.b0) * p;
     }
+    // 1 during the session, easing to 0 across the end fade (mirrors the audio's −60 dB curve).
+    function endFadeLevel(e) {
+      const T = sessionSecs(), F = endFadeSecs(T);
+      return e <= T - F ? 1 : Math.pow(0.001, clamp((e - (T - F)) / F, 0, 1));
+    }
     function hemiPhase(e) {
+      if (playing && e > sessionSecs() - endFadeSecs(sessionSecs())) return 'Fading out';
       const l = journey().layers[0];
       if (e >= journey().ramp * sessionSecs() || l.b0 === l.b1) return 'Holding';
       return l.b1 < l.b0 ? 'Descending' : 'Ascending';
@@ -751,6 +761,7 @@
         ? `Holds at ${fmtB(s.start)} Hz (${bandName(s.start)}) for the whole session · ${n} layer${n > 1 ? 's' : ''}`
         : `${bandName(s.start)} ${fmtB(s.start)} Hz → ${bandName(s.end)} ${fmtB(s.end)} Hz over ${s.ramp}% of the session ` +
           `(${fmtB(mins)} of ${dur} min), then holds · ${n} layer${n > 1 ? 's' : ''}`;
+      jb.jbCap.textContent += ` · fades out over the last ${Math.round(endFadeSecs(dur * 60))} s`;
     }
     // Beat-vs-time preview on a log scale with brainwave band guides.
     function jbDrawGraph(s) {
@@ -1048,7 +1059,10 @@
       // Create the graph synchronously inside the tap so iOS unlocks audio.
       audioCtx = new (window.AudioContext || window.webkitAudioContext)();
       gainNode = audioCtx.createGain();
-      routeOutput();                // gain → media element (background) or speaker (fallback)
+      fadeNode = audioCtx.createGain();
+      gainNode.connect(fadeNode);
+      routeOutput();                // fade → media element (background) or speaker (fallback)
+      if (mode === 'hemi') scheduleEndFade();
       if (mode === 'hemi') startHemi(0);   // layered oscillators + noise, glides scheduled on the audio clock
       else startSource(buildBuffer());     // gapless looping source → gain
       startFadeIn();                // ramp gain 0 → target
@@ -1078,7 +1092,7 @@
         setTimeout(() => { try { if (s) s.stop(); } catch (e) {} try { c.close(); } catch (e) {} }, 220);
       }
       try { els.bgAudio.pause(); els.bgAudio.srcObject = null; } catch (e) {}
-      playing = false; audioCtx = null; srcNode = null; gainNode = null; streamDest = null;
+      playing = false; audioCtx = null; srcNode = null; gainNode = null; streamDest = null; fadeNode = null;
       hemiNodes = []; noiseGain = null; surfDepth = null;   // closed with the context
       releaseWakeLock();
       if ('mediaSession' in navigator) navigator.mediaSession.playbackState = 'none';
@@ -1278,7 +1292,7 @@
     function routeOutput() {
       try {
         streamDest = audioCtx.createMediaStreamDestination();
-        gainNode.connect(streamDest);
+        fadeNode.connect(streamDest);
         els.bgAudio.srcObject = streamDest.stream;
         els.bgAudio.muted = false;
         els.bgAudio.volume = 1;      // level is controlled by the GainNode
@@ -1289,7 +1303,19 @@
     // Fallback: route straight to the speakers (audible everywhere, but the OS may
     // suspend it when the tab is backgrounded).
     function directOutput() {
-      try { if (gainNode && audioCtx) gainNode.connect(audioCtx.destination); } catch (e) {}
+      try { if (fadeNode && audioCtx) fadeNode.connect(audioCtx.destination); } catch (e) {}
+    }
+
+    // Slow fade-out over the end of the session, scheduled on the audio clock so it
+    // lands on time even with the screen locked (when JS timers may be throttled).
+    // Exponential ramp = steady drop in loudness (dB/s), which sounds smooth.
+    function scheduleEndFade() {
+      if (!fadeNode || !audioCtx) return;
+      const T = totalMs / 1000, F = endFadeSecs(T), end = audioCtx.currentTime + T;
+      const g = fadeNode.gain;
+      g.setValueAtTime(1, end - F);
+      g.exponentialRampToValueAtTime(0.001, end);   // −60 dB
+      g.setValueAtTime(0, end + 0.02);
     }
 
     // ---- Session-start fade-in: GainNode ramp 0 → target over FADE_S ----
@@ -1355,7 +1381,7 @@
       const cols = ['#6ee7ff', '#a78bfa', '#34d399'];
       ctx2d.clearRect(0, 0, w, h);
       j.layers.forEach((l, k) => {
-        const b = layerBeatAt(l, e), amp = (h / 2 - 10) * (0.95 - k * 0.22);
+        const b = layerBeatAt(l, e), amp = (h / 2 - 10) * (0.95 - k * 0.22) * (0.15 + 0.85 * Math.sqrt(endFadeLevel(e)));
         ctx2d.lineWidth = 2.4 - k * 0.6; ctx2d.strokeStyle = cols[k % 3];
         ctx2d.globalAlpha = 1 - k * 0.25; ctx2d.shadowBlur = 12; ctx2d.shadowColor = cols[k % 3];
         ctx2d.beginPath();
