@@ -159,6 +159,23 @@
   .btn-primary { flex: 1; color: #06121f; background: linear-gradient(135deg, var(--accent), #8ad4ff); box-shadow: 0 10px 28px rgba(110, 231, 255, 0.3); }
   .btn-primary.is-stop { color: #fff; background: linear-gradient(135deg, #fb7185, #f472b6); box-shadow: 0 10px 28px rgba(251, 113, 133, 0.3); }
   .bg-hint { margin: 11px 2px 0; text-align: center; font-size: 0.74rem; color: var(--text-faint); }
+  .btn-dim { flex: none; width: 56px; padding: 0; color: var(--text); background: rgba(140, 170, 255, 0.08); border: 1px solid var(--border); }
+  .btn-dim svg { width: 20px; height: 20px; }
+  .player:not(.playing) .btn-dim { display: none; }
+  .segmented.five { grid-template-columns: repeat(5, 1fr); }
+  .segmented.five button { padding-left: 2px; padding-right: 2px; white-space: nowrap; }
+
+  /* Sleep screen overlay: true black; only a very faint countdown */
+  .night {
+    position: fixed; inset: 0; z-index: 100; background: #000; opacity: 0; transition: opacity 3s ease;
+    display: grid; place-items: center; cursor: none; touch-action: none; user-select: none; -webkit-user-select: none;
+  }
+  .night[hidden] { display: none; }
+  .night.on { opacity: 1; }
+  .night:focus { outline: none; }
+  .night-inner { text-align: center; transition: transform 2.5s ease; }
+  .night-time { font-family: 'Space Grotesk', sans-serif; font-size: 2.4rem; font-weight: 600; color: #1d2236; font-variant-numeric: tabular-nums; letter-spacing: 1px; }
+  .night-sub { font-family: 'Inter', sans-serif; font-size: 0.74rem; color: #161b2b; margin-top: 6px; letter-spacing: 0.4px; }
 
   /* ---------- Controls ---------- */
   .section-title {
@@ -359,6 +376,9 @@
           <svg id="playIcon" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
           <span id="playLabel">Play</span>
         </button>
+        <button class="btn btn-dim" id="dimBtn" type="button" aria-label="Dim the screen now" title="Dim screen now">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
+        </button>
       </div>
       <p class="bg-hint" id="bgHint">Keeps playing with the screen off or locked — tap Stop to end.</p>
     </section>
@@ -475,6 +495,18 @@
         <input type="range" id="duration" min="0" max="107" value="14" step="1">
       </div>
 
+      <div class="field">
+        <label><span class="name">Sleep screen</span><span class="val" id="sleepVal">Off</span></label>
+        <div class="hint">Fades the screen to black after this long without a touch — the sound keeps playing. Tap to wake.</div>
+        <div class="segmented five" id="sleepSelect" role="group" aria-label="Dim the screen after">
+          <button data-min="0" class="active">Off</button>
+          <button data-min="1">1 min</button>
+          <button data-min="5">5 min</button>
+          <button data-min="15">15 min</button>
+          <button data-min="30">30 min</button>
+        </div>
+      </div>
+
       <div class="field not-hemi">
         <label><span class="name">Waveform</span></label>
         <div class="segmented" id="waveform-select" role="group" aria-label="Waveform">
@@ -502,6 +534,15 @@
       <span><b>Headphones required.</b> Audio bilateral stimulation is a self-guided relaxation aid — not a substitute for professional EMDR therapy. Pause if you feel overwhelmed, and seek a trained clinician for trauma processing. Optionally let your eyes follow the moving orb.</span>
     </div>
   </main>
+
+  <!-- Sleep screen: a true-black overlay (OLED pixels off). Browsers can't lower the
+       backlight, so this is the darkest a web page can make the screen. -->
+  <div class="night" id="night" hidden role="button" tabindex="-1" aria-label="Screen dimmed. Tap to wake.">
+    <div class="night-inner" id="nightInner">
+      <div class="night-time" id="nightTime"></div>
+      <div class="night-sub" id="nightSub">Playing · tap to wake</div>
+    </div>
+  </div>
 
   <script>
     'use strict';
@@ -548,6 +589,9 @@
       earHiL: $('earHiL'), earHiR: $('earHiR'), earNote: $('earNote'),
       journeys: $('journeys'), noise: $('noiseLevel'), noiseVal: $('noiseValue'), surfSelect: $('surfSelect'),
       jbNew: $('jbNew'), builder: $('builder'),
+      dimBtn: $('dimBtn'), sleepSelect: $('sleepSelect'), sleepVal: $('sleepVal'),
+      night: $('night'), nightInner: $('nightInner'), nightTime: $('nightTime'), nightSub: $('nightSub'),
+      themeMeta: document.querySelector('meta[name="theme-color"]'),
     };
     const ctx2d = els.canvas.getContext('2d');
 
@@ -1053,6 +1097,64 @@
       resizeCanvas(); refreshNowTag();
     });
 
+    // ---- Sleep screen ----
+    // After `sleepMin` minutes without a touch during playback, fade to a true-black
+    // overlay (OLED pixels off) while the audio keeps going. Tap/any key wakes it and
+    // restarts the countdown. If the session ends while dimmed, the screen stays dark.
+    const SLEEP_KEY = 'nws.sleepDim.v1', SLEEP_OPTS = [0, 1, 5, 15, 30];
+    let sleepMin = 0, sleepTimer = null, dimmed = false, nightShift = null;
+    try { const v = parseInt(localStorage.getItem(SLEEP_KEY), 10); if (SLEEP_OPTS.includes(v)) sleepMin = v; } catch (e) {}
+
+    function renderSleep() {
+      [...els.sleepSelect.children].forEach(b => b.classList.toggle('active', +b.dataset.min === sleepMin));
+      els.sleepVal.textContent = sleepMin ? `After ${sleepMin} min` : 'Off';
+    }
+    function armSleep() {
+      clearTimeout(sleepTimer); sleepTimer = null;
+      if (playing && sleepMin > 0 && !dimmed) sleepTimer = setTimeout(dim, sleepMin * 60000);
+    }
+    function updateNight() {
+      if (!dimmed) return;
+      els.nightTime.textContent = playing ? fmtTime(endTime - performance.now()) : '';
+      els.nightSub.textContent = playing ? 'Playing · tap to wake' : 'Session complete · tap to wake';
+    }
+    function shiftNight() {   // nudge the faint text around so nothing sits in one place all night
+      const x = (Math.random() - 0.5) * 50, y = (Math.random() - 0.5) * 60;
+      els.nightInner.style.transform = `translate(${x}vw, ${y}vh)`;
+    }
+    function dim() {
+      if (dimmed) return;
+      dimmed = true; clearTimeout(sleepTimer); sleepTimer = null;
+      updateNight(); shiftNight();
+      els.night.hidden = false;
+      requestAnimationFrame(() => requestAnimationFrame(() => els.night.classList.add('on')));   // 3 s fade to black
+      try { els.night.focus({ preventScroll: true }); } catch (e) {}
+      if (els.themeMeta) els.themeMeta.setAttribute('content', '#000000');   // browser chrome goes black too
+      clearInterval(nightShift); nightShift = setInterval(shiftNight, 60000);
+    }
+    function wake() {
+      if (!dimmed) return;
+      dimmed = false; clearInterval(nightShift);
+      els.night.classList.remove('on'); els.night.hidden = true;
+      if (els.themeMeta) els.themeMeta.setAttribute('content', '#0b1020');
+      armSleep();
+    }
+    // Wake on a full click (not pointerdown), so the tap is consumed by the overlay
+    // and can't fall through to Stop or another control underneath.
+    els.night.addEventListener('click', e => { e.preventDefault(); e.stopPropagation(); wake(); });
+    els.dimBtn.addEventListener('click', dim);
+    els.sleepSelect.addEventListener('click', e => {
+      const b = e.target.closest('button'); if (!b) return;
+      sleepMin = +b.dataset.min;
+      try { localStorage.setItem(SLEEP_KEY, String(sleepMin)); } catch (e) {}
+      renderSleep(); armSleep();
+    });
+    // Any interaction restarts the inactivity countdown; keys also wake.
+    ['pointerdown', 'wheel', 'touchstart'].forEach(t => document.addEventListener(t, () => { if (!dimmed) armSleep(); }, { capture: true, passive: true }));
+    document.addEventListener('keydown', e => {
+      if (dimmed) { e.preventDefault(); wake(); } else armSleep();
+    }, true);
+
     // ---- Transport ----
     els.playBtn.addEventListener('click', () => { playing ? stop() : play(); });
 
@@ -1086,6 +1188,7 @@
       setPlayBtn(true);
       els.timerLabel.textContent = 'Time remaining';
       acquireWakeLock();
+      armSleep();                   // start the sleep-screen countdown (if enabled)
       setupMediaSession();
       tick(); tickTimer = setInterval(tick, 250);
       sessionTimer = setTimeout(stop, totalMs);
@@ -1095,6 +1198,7 @@
     function stop() {
       if (!playing) return;
       clearTimeout(sessionTimer); clearInterval(tickTimer); clearTimeout(rerenderTimer);
+      clearTimeout(sleepTimer); sleepTimer = null;   // if already dimmed, stay dark (no bright screen at the end)
       if (rafId) cancelAnimationFrame(rafId);
       if (audioCtx) {
         const c = audioCtx, g = gainNode, s = srcNode;
@@ -1115,7 +1219,7 @@
       els.timer.firstChild.textContent = fmtTime(durMin() * 60000);
       els.progressBar.style.width = '0%';
       els.orb.style.left = '10%'; els.orb.style.transform = 'none'; els.orb.style.opacity = ''; els.orb.classList.remove('pulse');
-      clearCanvas(); refreshNowTag();
+      clearCanvas(); refreshNowTag(); updateNight();
     }
 
     function tick() {
@@ -1123,6 +1227,7 @@
       els.timer.firstChild.textContent = fmtTime(remaining);
       els.progressBar.style.width = clamp((1 - remaining / totalMs) * 100, 0, 100) + '%';
       if (mode === 'hemi' || inEndFade()) refreshNowTag();   // live status: glide phase / "Fading out"
+      if (dimmed) updateNight();
       if (remaining <= 0) stop();
     }
 
@@ -1381,7 +1486,7 @@
     // ---- Visualization (foreground only; audio is independent of this) ----
     function visualLoop() {
       rafId = requestAnimationFrame(visualLoop);
-      if (!playing) return;
+      if (!playing || dimmed) return;   // nothing to draw under the black overlay — save battery
       if (mode === 'binaural') drawBinaural();
       else if (mode === 'hemi') drawHemi();
       else updateOrb();
@@ -1454,7 +1559,7 @@
     window.addEventListener('resize', resizeCanvas);
 
     // ---- Init ----
-    loadCustomJourneys();
+    loadCustomJourneys(); renderSleep();
     renderPresets(); renderRhythmChips(); renderJourneys(); resizeCanvas();
     updateBeat(); updateRhythm(); updateBase(); updateVol(); updateDur(); updateNoise(); refreshNowTag();
   </script>
