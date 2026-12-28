@@ -836,15 +836,17 @@
       const m = v<=4?'delta':v<8?'theta':v<13?'alpha':v<30?'beta':'gamma';
       if (m !== activePreset) { activePreset = m; renderPresets(); }
     }
+    // True during the session-end fade-out (any mode).
+    const inEndFade = () => playing && hemiElapsed() > sessionSecs() - endFadeSecs(sessionSecs());
     function refreshNowTag() {
       if (mode === 'binaural') {
         const v = parseFloat(els.beat.value);
-        els.nowTag.innerHTML = `${bandName(v)} · ${v.toFixed(1)}&nbsp;Hz`;
+        els.nowTag.innerHTML = `${inEndFade() ? 'Fading out' : bandName(v)} · ${v.toFixed(1)}&nbsp;Hz`;
       } else if (mode === 'hemi') {
         const e = hemiElapsed(), b = layerBeatAt(journey().layers[0], e);
         els.nowTag.innerHTML = `${playing ? hemiPhase(e) : esc(journey().name)} · ${b.toFixed(1)}&nbsp;Hz`;   // name is user text: escape
       } else {
-        els.nowTag.innerHTML = `EMDR · ${cadence(parseInt(els.tone.value,10), parseInt(els.pause.value,10))}/min`;
+        els.nowTag.innerHTML = `${inEndFade() ? 'Fading out' : 'EMDR'} · ${cadence(parseInt(els.tone.value,10), parseInt(els.pause.value,10))}/min`;
       }
     }
 
@@ -1062,7 +1064,7 @@
       fadeNode = audioCtx.createGain();
       gainNode.connect(fadeNode);
       routeOutput();                // fade → media element (background) or speaker (fallback)
-      if (mode === 'hemi') scheduleEndFade();
+      scheduleEndFade();            // slow fade-out over the end of the session (all modes)
       if (mode === 'hemi') startHemi(0);   // layered oscillators + noise, glides scheduled on the audio clock
       else startSource(buildBuffer());     // gapless looping source → gain
       startFadeIn();                // ramp gain 0 → target
@@ -1101,7 +1103,7 @@
       els.timerLabel.textContent = 'Session length';
       els.timer.firstChild.textContent = pad(els.dur.value) + ':00';
       els.progressBar.style.width = '0%';
-      els.orb.style.left = '10%'; els.orb.style.transform = 'none'; els.orb.classList.remove('pulse');
+      els.orb.style.left = '10%'; els.orb.style.transform = 'none'; els.orb.style.opacity = ''; els.orb.classList.remove('pulse');
       clearCanvas(); refreshNowTag();
     }
 
@@ -1109,7 +1111,7 @@
       const remaining = endTime - performance.now();
       els.timer.firstChild.textContent = fmtTime(remaining);
       els.progressBar.style.width = clamp((1 - remaining / totalMs) * 100, 0, 100) + '%';
-      if (mode === 'hemi') refreshNowTag();   // live glide status, e.g. "Descending · 6.8 Hz"
+      if (mode === 'hemi' || inEndFade()) refreshNowTag();   // live status: glide phase / "Fading out"
       if (remaining <= 0) stop();
     }
 
@@ -1400,7 +1402,7 @@
     function drawBinaural() {
       const w = els.canvas.clientWidth, h = els.canvas.clientHeight;
       const base = parseFloat(els.base.value), beat = parseFloat(els.beat.value);
-      const t = performance.now() / 1000, amp = h / 2 - 8;
+      const t = performance.now() / 1000, amp = (h / 2 - 8) * (0.15 + 0.85 * Math.sqrt(endFadeLevel(hemiElapsed())));
       ctx2d.clearRect(0, 0, w, h);
       const g = ctx2d.createLinearGradient(0, 0, w, 0);
       g.addColorStop(0, '#6ee7ff'); g.addColorStop(0.5, '#a78bfa'); g.addColorStop(1, '#34d399');
@@ -1426,6 +1428,7 @@
       const u = 0.5 - 0.5 * c;               // 0 → left, 1 → right (smooth)
       els.orb.style.left = (10 + 80 * u) + '%';
       els.orb.style.transform = 'scale(' + (1 + 0.1 * c * c) + ')';
+      els.orb.style.opacity = 0.2 + 0.8 * Math.sqrt(endFadeLevel(hemiElapsed()));   // dims with the end fade
     }
 
     function clearCanvas() { ctx2d.clearRect(0, 0, els.canvas.clientWidth, els.canvas.clientHeight); }
