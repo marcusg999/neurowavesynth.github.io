@@ -471,7 +471,8 @@
 
       <div class="field">
         <label for="duration"><span class="name">Session length</span><span class="val" id="durationValue">15 min</span></label>
-        <input type="range" id="duration" min="1" max="60" value="15" step="1">
+        <div class="hint">Up to 5 hours · 5-minute steps past the first hour</div>
+        <input type="range" id="duration" min="0" max="107" value="14" step="1">
       </div>
 
       <div class="field not-hemi">
@@ -552,7 +553,16 @@
 
     const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
     function pad(n) { return String(n).padStart(2, '0'); }
-    function fmtTime(ms) { const s = Math.max(0, Math.round(ms / 1000)); return pad(Math.floor(s / 60)) + ':' + pad(s % 60); }
+    // m:ss under an hour, h:mm:ss above (sessions run up to 5 h)
+    function fmtTime(ms) {
+      const s = Math.max(0, Math.round(ms / 1000)), h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60);
+      return h ? `${h}:${pad(m)}:${pad(s % 60)}` : `${pad(m)}:${pad(s % 60)}`;
+    }
+    // Session length: the slider picks an index into this list — 1–60 min in
+    // 1-minute steps, then 65–300 min (5 h) in 5-minute steps.
+    const DURATIONS = [...Array.from({ length: 60 }, (_, i) => i + 1), ...Array.from({ length: 48 }, (_, i) => 65 + i * 5)];
+    const durMin = () => DURATIONS[clamp(parseInt(els.dur.value, 10) || 0, 0, DURATIONS.length - 1)];
+    function fmtDur(m) { if (m < 60) return m + ' min'; const h = Math.floor(m / 60), r = m % 60; return r ? `${h} h ${r} min` : `${h} h`; }
     function volScale(v) { return clamp(v / 100, 0, 1); } // maps slider → <audio>.volume
 
     // ---- Brainwave presets (binaural) ----
@@ -630,7 +640,7 @@
       els.jbNew.hidden = customJourneys.length >= 30 || !els.builder.hidden;
     }
     // Session timing helpers (seconds)
-    const sessionSecs = () => playing ? totalMs / 1000 : parseInt(els.dur.value, 10) * 60;
+    const sessionSecs = () => playing ? totalMs / 1000 : durMin() * 60;
     const hemiElapsed = () => playing ? clamp((performance.now() - (endTime - totalMs)) / 1000, 0, totalMs / 1000) : 0;
     function layerBeatAt(l, e) {
       const R = journey().ramp * sessionSecs();
@@ -756,11 +766,11 @@
       });
       jb.jbBody2.hidden = !s.on2; jb.jbBody3.hidden = !s.on3;
       jbDrawGraph(s);
-      const dur = parseInt(els.dur.value, 10), mins = Math.round(dur * s.ramp / 10) / 10, n = 1 + s.on2 + s.on3;
+      const dur = durMin(), mins = Math.round(dur * s.ramp / 10) / 10, n = 1 + s.on2 + s.on3;
       jb.jbCap.textContent = s.start === s.end
         ? `Holds at ${fmtB(s.start)} Hz (${bandName(s.start)}) for the whole session · ${n} layer${n > 1 ? 's' : ''}`
         : `${bandName(s.start)} ${fmtB(s.start)} Hz → ${bandName(s.end)} ${fmtB(s.end)} Hz over ${s.ramp}% of the session ` +
-          `(${fmtB(mins)} of ${dur} min), then holds · ${n} layer${n > 1 ? 's' : ''}`;
+          `(${mins >= 60 ? fmtDur(Math.round(mins)) : fmtB(mins) + ' min'} of ${fmtDur(dur)}), then holds · ${n} layer${n > 1 ? 's' : ''}`;
       jb.jbCap.textContent += ` · fades out over the last ${Math.round(endFadeSecs(dur * 60))} s`;
     }
     // Beat-vs-time preview on a log scale with brainwave band guides.
@@ -998,8 +1008,9 @@
       }
     }
     function updateDur() {
-      els.durVal.textContent = els.dur.value + ' min';
-      if (!playing) els.timer.firstChild.textContent = pad(els.dur.value) + ':00';
+      els.durVal.textContent = fmtDur(durMin());
+      els.dur.setAttribute('aria-valuetext', fmtDur(durMin()));
+      if (!playing) els.timer.firstChild.textContent = fmtTime(durMin() * 60000);
     }
 
     els.beat.addEventListener('input', updateBeat);
@@ -1056,7 +1067,7 @@
 
     // ---- Transport ----
     function play() {
-      totalMs = parseInt(els.dur.value, 10) * 60 * 1000;
+      totalMs = durMin() * 60 * 1000;
       endTime = performance.now() + totalMs;
       // Create the graph synchronously inside the tap so iOS unlocks audio.
       audioCtx = new (window.AudioContext || window.webkitAudioContext)();
@@ -1101,7 +1112,7 @@
       els.player.classList.remove('playing');
       setPlayBtn(false);
       els.timerLabel.textContent = 'Session length';
-      els.timer.firstChild.textContent = pad(els.dur.value) + ':00';
+      els.timer.firstChild.textContent = fmtTime(durMin() * 60000);
       els.progressBar.style.width = '0%';
       els.orb.style.left = '10%'; els.orb.style.transform = 'none'; els.orb.style.opacity = ''; els.orb.classList.remove('pulse');
       clearCanvas(); refreshNowTag();
